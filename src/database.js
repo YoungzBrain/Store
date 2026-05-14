@@ -25,6 +25,7 @@ function initializeDatabase() {
         db.run(`CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, description TEXT NOT NULL, amount REAL NOT NULL, expense_date DATETIME DEFAULT CURRENT_TIMESTAMP, category TEXT)`);
 
         // Migrations
+        db.run("ALTER TABLE license ADD COLUMN reset_nonce INTEGER DEFAULT 0", (err) => { });
         db.run("ALTER TABLE products ADD COLUMN cost_price REAL DEFAULT 0", (err) => { });
         db.run("ALTER TABLE products ADD COLUMN selling_price REAL DEFAULT 0", (err) => { });
         db.run("ALTER TABLE sales ADD COLUMN cashier_id INTEGER", (err) => { });
@@ -32,6 +33,15 @@ function initializeDatabase() {
         db.run("ALTER TABLE users ADD COLUMN preferred_language TEXT DEFAULT 'fr'", (err) => { });
         db.run("ALTER TABLE users ADD COLUMN preferred_theme TEXT DEFAULT 'light'", (err) => { });
         db.run("ALTER TABLE store_settings ADD COLUMN last_monthly_report TEXT", (err) => { });
+        db.run("ALTER TABLE store_settings ADD COLUMN currency TEXT DEFAULT 'XAF'", (err) => { });
+        db.run("ALTER TABLE store_settings ADD COLUMN idle_timeout TEXT DEFAULT '180000'", (err) => { });
+        db.run("ALTER TABLE license ADD COLUMN max_cashiers TEXT DEFAULT 'UNL'", (err) => { });
+        db.run("ALTER TABLE store_settings ADD COLUMN support_contact TEXT DEFAULT '+237 651 28 42 77'", (err) => { });
+        db.run("ALTER TABLE license ADD COLUMN last_reset_key TEXT", (err) => { });
+
+        // Ensure default records exist
+        db.run("INSERT OR IGNORE INTO store_settings (id, name) VALUES (1, 'Store Manager')");
+        db.run("INSERT OR IGNORE INTO license (id, reset_nonce) VALUES (1, 0)");
     });
 }
 

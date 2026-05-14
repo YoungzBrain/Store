@@ -12,7 +12,13 @@
     "login": {
         "label": "Access Code",
         "button": "UNLOCK",
-        "error": "Incorrect password"
+        "error": "Incorrect password",
+        "forgot_password": "Forgot access code? Recovery",
+        "recovery_title": "Master Account Recovery",
+        "recovery_msg": "Contact support with your Machine ID to get a Reset Key.",
+        "reset_key_label": "Reset Key",
+        "new_master_pass": "New Master Password",
+        "connection_error": "Connection error."
     },
     "sales": {
         "title": "Register Sale",
@@ -29,7 +35,12 @@
         "empty_cart": "Cart is empty",
         "low_stock_error": "Insufficient Stock! Available",
         "qty_to_add": "Quantity to add",
-        "add_to_cart": "Add to cart"
+        "add_to_cart": "Add to cart",
+        "all": "All Products",
+        "sale_success_receipt": "Sale successful! Want to view receipt?",
+        "validation_error": "Validation Error: ",
+        "critical_error": "Critical Error: ",
+        "pdf_error": "PDF Error: "
     },
     "receipt": {
         "title": "Receipt",
@@ -64,7 +75,11 @@
         "contact": "Contact",
         "phone": "Phone",
         "email": "Email",
-        "address": "Address"
+        "address": "Address",
+        "example_name": "Ex: John Doe",
+        "save_success": "Supplier saved successfully!",
+        "confirm_delete": "Delete this supplier? This action cannot be undone.",
+        "delete_success": "Supplier deleted."
     },
     "expenses": {
         "title": "Expenses",
@@ -72,7 +87,11 @@
         "date": "Date",
         "description": "Description",
         "category": "Category",
-        "amount": "Amount"
+        "amount": "Amount",
+        "example_expense": "Ex: Rent, Electricity...",
+        "save_success": "Expense recorded!",
+        "confirm_delete": "Delete this expense?",
+        "delete_success": "Expense deleted."
     },
     "reports": {
         "title": "Reports",
@@ -86,7 +105,8 @@
         "indicator": "Indicator",
         "value": "Value",
         "margin": "Estimated Margin",
-        "top_category": "Top Category"
+        "top_category": "Top Category",
+        "alerts_only": "Alerts Only (Low/Depleted)"
     },
     "analytics": {
         "title": "Business Intelligence",
@@ -130,12 +150,40 @@
         "access_code": "Access Code",
         "change_password": "Change Password",
         "new_password": "New Password",
-        "master_password_error": "Security Alert: This password cannot be the same as the Master access code."
+        "master_password_error": "Security Alert: This password cannot be the same as the Master access code.",
+        "currency": "Currency",
+        "admin_code": "Admin Access Code",
+        "backup": "Database Backup",
+        "backup_now": "Backup Now",
+        "backup_reminder": "Security: Don't forget to back up your database to an external drive!",
+        "expired_title": "LICENSE EXPIRED",
+        "expired_msg": "Your license has expired. Please contact support for renewal.",
+        "expiry_warning": "Security: License expires in {days} days. Please renew soon!",
+        "enter_key": "Please enter a key",
+        "license_activated_welcome": "License activated! Welcome back.",
+        "license_activated": "License activated successfully",
+        "setup_complete": "Setup complete!",
+        "save_error": "Error saving settings",
+        "uuid_regenerated": "UUID regenerated successfully.",
+        "regional_security": "Regional & Security",
+        "idle_logout": "Idle Logout (Minutes)",
+        "data_management": "Data Management",
+        "license_info": "License Information",
+        "plan": "PLAN",
+        "unlicensed": "Unlicensed",
+        "expired": "Expired",
+        "expires_today": "Expires today",
+        "mins_remaining": "{mins} mins remaining",
+        "days_remaining": "{days} days remaining"
     },
     "notifications": {
         "no_alerts": "No alerts",
         "click_to_order": "Click to order ↗",
-        "supplier": "Supplier"
+        "supplier": "Supplier",
+        "stock_low_title": "Low Stock: {name}",
+        "stock_low_msg": "Only {qty} units remaining.",
+        "stock_empty_title": "Out of Stock: {name}",
+        "stock_empty_msg": "{name} is completely out of stock."
     },
     "common": {
         "save": "Save",
@@ -145,6 +193,8 @@
         "confirm": "Are you sure?",
         "success": "Success!",
         "error": "Error",
-        "confirm_delete_product": "Are you sure you want to delete this product?"
+        "confirm_delete_product": "Are you sure you want to delete this product?",
+        "print": "Print",
+        "all": "All Products"
     }
 }

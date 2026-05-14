@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Manager - Admin Key Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root { --primary: #4f46e5; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .container { background: var(--card); padding: 2.5rem; border-radius: 16px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); width: 100%; max-width: 450px; }
+        h1 { margin-top: 0; color: var(--primary); font-size: 1.5rem; text-align: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem; margin-bottom: 2rem; }
+        .group { margin-bottom: 1.5rem; }
+        label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
+        input, select { width: 100%; padding: 0.75rem; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        button { width: 100%; padding: 1rem; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.1s; margin-top: 1rem; }
+        button:active { transform: scale(0.98); }
+        .result { margin-top: 2rem; padding: 1.5rem; background: #f1f5f9; border-radius: 8px; text-align: center; display: none; }
+        .result-key { font-family: 'Courier New', Courier, monospace; font-size: 1.4rem; font-weight: 700; color: var(--primary); letter-spacing: 2px; display: block; margin-top: 0.5rem; cursor: pointer; }
+        .copy-hint { font-size: 0.75rem; color: #64748b; margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔑 Key Generator</h1>
+        <div class="group">
+            <label>Machine ID (Client UUID)</label>
+            <input type="text" id="machine-id" placeholder="Paste Client Machine ID here..." required>
+        </div>
+        <div class="group">
+            <label>License Type (Duration)</label>
+            <select id="plan-code">
+                <option value="5M">5 Minutes (TEST)</option>
+                <option value="2W">2 Weeks (TEST)</option>
+                <option value="1MO">1 Month</option>
+                <option value="2MO">2 Months</option>
+                <option value="3MO">3 Months</option>
+                <option value="4MO">4 Months</option>
+                <option value="5MO">5 Months</option>
+                <option value="6MO">6 Months</option>
+                <option value="7MO">7 Months</option>
+                <option value="8MO">8 Months</option>
+                <option value="9MO">9 Months</option>
+                <option value="10MO">10 Months</option>
+                <option value="11MO">11 Months</option>
+                <option value="1YR">1 Year</option>
+                <option value="PERM">Lifetime Access</option>
+            </select>
+        </div>
+        <div class="group">
+            <label>Max Cashiers Allowed</label>
+            <select id="max-cashiers">
+                <option value="1">1 Cashier</option>
+                <option value="2">2 Cashiers</option>
+                <option value="3">3 Cashiers</option>
+                <option value="5">5 Cashiers</option>
+                <option value="10">10 Cashiers</option>
+                <option value="20">20 Cashiers</option>
+                <option value="UNL">Unlimited</option>
+            </select>
+        </div>
+        <button onclick="generateKey()">Generate Key</button>
+
+        <div id="result-box" class="result">
+            <label>Generated License Key</label>
+            <span id="output-key" class="result-key" onclick="copyKey('output-key')"></span>
+            <p class="copy-hint">Click to copy</p>
+        </div>
+
+        <div style="margin-top: 3rem; border-top: 2px dashed #e2e8f0; padding-top: 2rem;">
+        <div style="margin-top: 3rem; border-top: 2px dashed #e2e8f0; padding-top: 2rem;">
+            <h2 style="font-size: 1rem; color: #ef4444; text-align: center; margin-bottom: 1rem;">🆘 EMERGENCY RECOVERY</h2>
+            <button onclick="generateReset()" style="background: #ef4444;">GENERATE RESET KEY</button>
+            <div id="reset-box" class="result" style="background: #fef2f2;">
+                <label style="color: #b91c1c;">Reset Key:</label>
+                <span id="output-reset" class="result-key" style="color: #ef4444;" onclick="copyKey('output-reset')">XXXXX-XXXXX-XXXXX-XXXXX</span>
+                <div class="copy-hint">For forgotten master password. Each key is unique and one-time use.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SECRET = "YOUNGZ-BRAIN-STORE-2024";
+        const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const EPOCH = 1704067200000;
+
+        function encode32(num, len) {
+            let res = "";
+            for (let i = 0; i < len; i++) {
+                res = ALPHABET[num % 32] + res;
+                num = Math.floor(num / 32);
+            }
+            return res;
+        }
+
+        function computeKey(machineId, code) {
+            const mid = machineId.toLowerCase().replace(/-/g, "").replace(/ /g, "");
+            const data = `${mid}:${code}`;
+            const hmac = CryptoJS.HmacSHA256(data, SECRET);
+            return CryptoJS.enc.Hex.stringify(hmac).toUpperCase();
+        }
+
+        function generateKey() {
+            const midRaw = document.getElementById('machine-id').value.trim();
+            if (!midRaw) return alert("Please enter Machine ID");
+            const mid = midRaw.toLowerCase().replace(/-/g, "").replace(/ /g, "");
+
+            const planSel = document.getElementById('plan-code');
+            const planIdx = planSel.selectedIndex;
+            const planValue = planSel.value;
+            const limitSel = document.getElementById('max-cashiers');
+            const limitIdx = limitSel.selectedIndex;
+            
+            // 1. Calculate Expiry from NOW
+            let ms = 0;
+            if (planValue === '5M') ms = 5 * 60 * 1000;
+            else if (planValue === '2W') ms = 14 * 24 * 60 * 60 * 1000;
+            else if (planValue.endsWith('MO')) ms = parseInt(planValue) * 30 * 24 * 60 * 60 * 1000;
+            else if (planValue === '1YR') ms = 365 * 24 * 60 * 60 * 1000;
+            else if (planValue === 'PERM') ms = 75 * 365 * 24 * 60 * 60 * 1000;
+
+            const expiryTime = Date.now() + ms;
+            const minsSinceEpoch = Math.floor((expiryTime - EPOCH) / 60000);
+            
+            // 2. Encode Metadata
+            const nonce = Math.floor(Math.random() * 8192); // 13 bits
+            const seg4 = encode32(minsSinceEpoch, 5);
+            const metaValue = (limitIdx << 17) | (planIdx << 13) | nonce;
+            const seg5 = encode32(metaValue, 5);
+
+            // 3. Signature
+            const sig = computeKey(mid, `${seg4}:${seg5}`);
+            const seg1 = sig.substring(0, 5);
+            const seg2 = sig.substring(5, 10);
+            const seg3 = sig.substring(10, 15);
+
+            const finalKey = `${seg1}-${seg2}-${seg3}-${seg4}-${seg5}`;
+            
+            document.getElementById('output-key').textContent = finalKey;
+            document.getElementById('result-box').style.display = 'block';
+        }
+
+        function generateReset() {
+            const midRaw = document.getElementById('machine-id').value.trim();
+            if (!midRaw) return alert("Please enter Machine ID");
+            const mid = midRaw.toLowerCase().replace(/-/g, "").replace(/ /g, "");
+            
+            const nonce = Math.floor(Math.random() * 1048576); // 20 bits
+            const seg5 = encode32(nonce, 5);
+            const sig = computeKey(mid, `RESET:${seg5}`);
+            
+            const seg1 = sig.substring(0, 5);
+            const seg2 = sig.substring(5, 10);
+            const seg3 = sig.substring(10, 15);
+
+            const finalKey = `${seg1}-${seg2}-${seg3}-RESET-${seg5}`;
+            document.getElementById('output-reset').textContent = finalKey;
+            document.getElementById('reset-box').style.display = 'block';
+        }
+
+        function copyKey(id) {
+            const key = document.getElementById(id).textContent;
+            navigator.clipboard.writeText(key);
+            alert("Copied to clipboard!");
+        }
+    </script>
+
+</body>
+</html>

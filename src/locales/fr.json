@@ -12,7 +12,8 @@
     "login": {
         "label": "Code d'Accès",
         "button": "DÉVERROUILLER",
-        "error": "Mot de passe incorrect"
+        "error": "Mot de passe incorrect",
+        "connection_error": "Erreur de connexion."
     },
     "sales": {
         "title": "Caisse",
@@ -29,7 +30,12 @@
         "empty_cart": "Le panier est vide",
         "low_stock_error": "Stock Insuffisant! Disponible",
         "qty_to_add": "Quantité à ajouter",
-        "add_to_cart": "Ajouter au panier"
+        "add_to_cart": "Ajouter au panier",
+        "all": "Tous les Produits",
+        "sale_success_receipt": "Vente validée! Voulez-vous voir le reçu?",
+        "validation_error": "Erreur validation: ",
+        "critical_error": "Critique: ",
+        "pdf_error": "PDF Error: "
     },
     "receipt": {
         "title": "Reçu",
@@ -64,7 +70,11 @@
         "contact": "Contact",
         "phone": "Téléphone",
         "email": "Email",
-        "address": "Adresse"
+        "address": "Adresse",
+        "example_name": "Ex: Jean Dupont",
+        "save_success": "Fournisseur enregistré avec succès!",
+        "confirm_delete": "Supprimer ce fournisseur ? Cette action est irréversible.",
+        "delete_success": "Fournisseur supprimé."
     },
     "expenses": {
         "title": "Dépenses",
@@ -72,7 +82,11 @@
         "date": "Date",
         "description": "Description",
         "category": "Catégorie",
-        "amount": "Montant"
+        "amount": "Montant",
+        "example_expense": "Ex: Rent, Electricity...",
+        "save_success": "Dépense enregistrée!",
+        "confirm_delete": "Supprimer cette dépense ?",
+        "delete_success": "Dépense supprimée."
     },
     "reports": {
         "title": "Rapports",
@@ -86,7 +100,8 @@
         "indicator": "Indicateur",
         "value": "Valeur",
         "margin": "Marge Estimée",
-        "top_category": "Meilleure Catégorie"
+        "top_category": "Meilleure Catégorie",
+        "alerts_only": "Alertes Uniquement (Bas/Épuisé)"
     },
     "analytics": {
         "title": "Business Intelligence",
@@ -130,7 +145,31 @@
         "access_code": "Code d'Accès",
         "change_password": "Changer le Mot de Passe",
         "new_password": "Nouveau Mot de Passe",
-        "master_password_error": "Alerte de Sécurité : Ce mot de passe ne peut pas être identique au code d'accès de l'Administrateur."
+        "master_password_error": "Alerte de Sécurité : Ce mot de passe ne peut pas être identique au code d'accès de l'Administrateur.",
+        "currency": "Devise",
+        "admin_code": "Code Administrateur",
+        "backup": "Sauvegarde de Données",
+        "backup_now": "Sauvegarder Maintenant",
+        "backup_reminder": "Sécurité : N'oubliez pas de sauvegarder votre base de données sur un support externe !",
+        "expired_title": "LICENCE EXPIRÉE",
+        "expired_msg": "Votre licence a expiré. Veuillez contacter le support pour le renouvellement.",
+        "expiry_warning": "Sécurité : La licence expire dans {days} jours. Veuillez la renouveler bientôt !",
+        "enter_key": "Veuillez entrer une clé",
+        "license_activated_welcome": "Licence activée ! Bon retour.",
+        "license_activated": "Licence activée avec succès",
+        "setup_complete": "Installation terminée !",
+        "save_error": "Erreur de sauvegarde des paramètres",
+        "uuid_regenerated": "UUID régénéré avec succès.",
+        "regional_security": "Sécurité et Région",
+        "idle_logout": "Déconnexion Auto (Minutes)",
+        "data_management": "Gestion des Données",
+        "license_info": "Informations sur la Licence",
+        "plan": "PLAN",
+        "unlicensed": "Non Licencié",
+        "expired": "Expiré",
+        "expires_today": "Expire aujourd'hui",
+        "mins_remaining": "Reste {mins} min",
+        "days_remaining": "Reste {days} jours"
     },
     "notifications": {
         "no_alerts": "Aucune alerte",
@@ -145,6 +184,8 @@
         "confirm": "Êtes-vous sûr ?",
         "success": "Succès !",
         "error": "Erreur",
-        "confirm_delete_product": "Voulez-vous vraiment supprimer ce produit ?"
+        "confirm_delete_product": "Voulez-vous vraiment supprimer ce produit ?",
+        "print": "Imprimer",
+        "all": "Tous les Produits"
     }
 }

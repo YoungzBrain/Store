@@ -1,31 +1,171 @@
 // --- Global State ---
 let currentLocale = {};
-let currentSettings = { name: 'Store', language: 'fr', theme: 'light' };
+let currentSettings = { name: 'Store', language: 'fr', theme: 'light', currency: 'XAF' };
 let currentUser = null;
 let cart = [];
 let allProducts = [];
+let isInitialized = false;
 let notifications = [];
+let idleTimer = null;
+let idleTimeLimit = 3 * 60 * 1000; // Default 3 mins
+
+
+// --- Persistence ---
+const saveCart = () => localStorage.setItem('store_cart', JSON.stringify(cart));
+const loadCart = () => { try { const s = localStorage.getItem('store_cart'); if (s) cart = JSON.parse(s); } catch(e) {} };
+const saveNotifications = () => localStorage.setItem('store_notifications', JSON.stringify(notifications));
+const loadNotifications = () => { try { const s = localStorage.getItem('store_notifications'); if (s) notifications = JSON.parse(s); } catch(e) {} };
+
 
 // --- Init ---
 async function init() {
     try {
         currentSettings = await window.electronAPI.getSettings() || currentSettings;
+        if (currentSettings.idle_timeout) idleTimeLimit = parseInt(currentSettings.idle_timeout);
+
         document.documentElement.setAttribute('data-theme', currentSettings.theme);
+
         currentLocale = await window.electronAPI.getLocale(currentSettings.language) || {};
+        
+        loadCart();
+        loadNotifications();
+
         const status = await window.electronAPI.checkAppStatus();
-        if (!status.isActivated || !status.hasMaster) showScreen('setup-screen');
-        else showScreen('login-screen');
+        const uuidInput = document.getElementById('setup-uuid');
+        if (uuidInput) uuidInput.value = status.machineId;
 
-        // Security Lock Listener
-        window.electronAPI.onSecurityLock((reason) => {
-            document.getElementById('security-reason').textContent = reason;
-            document.getElementById('security-overlay').style.display = 'flex';
-        });
+        if (!status.isActivated || !status.hasMaster || status.isExpired) {
+            showScreen('setup-screen');
+            const step1 = document.getElementById('setup-step-1');
+            const step2 = document.getElementById('setup-step-2');
 
-        setupEventListeners();
-        checkMonthlyReport();
+            if (!status.isActivated || status.isExpired) {
+                step1.style.display = 'block';
+                step2.style.display = 'none';
+                
+                if (status.isExpired) {
+                    const title = step1.querySelector('h1');
+                    const msg = step1.querySelector('p');
+                    if (title) title.textContent = currentLocale.settings?.expired_title || "LICENCE EXPIRÉE";
+                    if (msg) msg.innerHTML = `
+                        ${currentLocale.settings?.expired_msg || "Votre licence a expiré."}
+                        <div class="mt-6 p-4" style="background: var(--bg-main); border-radius: 12px; border: 1px solid var(--border);">
+                            <p class="mb-4" style="font-weight: bold; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px;">Renouvellement / Support</p>
+                            <div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start; margin-left: 20px;">
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <div style="width: 32px; height: 32px; background: #ff7900; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: white; font-size: 0.6rem;">ORANGE</div>
+                                    <a href="tel:+237655520270" style="text-decoration: none; color: var(--text-main); font-weight: 600; font-family: 'Outfit'; font-size: 1rem;">+237 655 520 270</a>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <div style="width: 32px; height: 32px; background: #ffcc00; border: 2px solid #004f9f; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #004f9f; font-size: 0.7rem;">MTN</div>
+                                    <a href="tel:+237650566676" style="text-decoration: none; color: var(--text-main); font-weight: 600; font-family: 'Outfit'; font-size: 1rem;">+237 650 566 676</a>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <a href="https://wa.me/237655520270" target="_blank" style="text-decoration: none; display: flex; align-items: center; gap: 12px;">
+                                        <div style="width: 32px; height: 32px; background: #25d366; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem;">💬</div>
+                                        <span style="color: var(--text-main); font-weight: 600;">WhatsApp Support</span>
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-3" style="border-top: 1px dashed var(--border); font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">
+                                ✉️ storemanagersupport@gmail.com
+                            </div>
+                        </div>
+                    `;
+                }
+            } else {
+                // Activated but no master
+                step1.style.display = 'none';
+                step2.style.display = 'block';
+            }
+        }
+        else {
+            showScreen('login-screen');
+            if (status.daysLeft !== null && status.daysLeft > 0 && status.daysLeft <= 10) {
+                const warnMsg = (currentLocale.settings?.expiry_warning || "La licence expire dans {days} jours.").replace('{days}', status.daysLeft);
+                showToast(warnMsg, 'warning');
+            }
+        }
+
+
+        if (!isInitialized) {
+            // Security Lock Listener
+            window.electronAPI.onSecurityLock((reason) => {
+                document.getElementById('security-reason').textContent = reason;
+                document.getElementById('security-overlay').style.display = 'flex';
+            });
+
+            setupEventListeners();
+            checkMonthlyReport();
+            setupBackupReminder();
+            setupIdleLogout();
+            startLicenseChecker();
+            isInitialized = true;
+        }
     } catch (e) { console.error("Init Failure:", e); showScreen('login-screen'); }
 }
+
+let licenseCheckInterval = null;
+function startLicenseChecker() {
+    if (licenseCheckInterval) clearInterval(licenseCheckInterval);
+    licenseCheckInterval = setInterval(async () => {
+        const status = await window.electronAPI.checkAppStatus();
+        if (status.isExpired) {
+            init(); // This will trigger the setup-screen with Expired message
+        }
+    }, 30000); // Check every 30 seconds
+}
+
+function updateLicenseDisplay(status) {
+    const msg = document.getElementById('setup-message');
+    if (msg) {
+        if (status.isExpired) {
+            msg.innerHTML = `<div class="alert alert-error"><h3>⚠️ Licence Expirée</h3><p>Votre accès a expiré le <b>${status.expiryDate || ''}</b>. Veuillez contacter le support pour renouveler.</p></div>`;
+        } else {
+            msg.innerHTML = '';
+        }
+    }
+}
+
+function setupIdleLogout() {
+    if (window.idleListenersAdded) return;
+    
+    const resetTimer = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        if (currentUser) {
+            idleTimer = setTimeout(async () => {
+                const status = await window.electronAPI.checkAppStatus();
+                if (status.isActivated && !status.isExpired) {
+                    showToast("Déconnexion pour inactivité", "info");
+                    currentUser = null;
+                    init();
+                }
+            }, idleTimeLimit);
+        }
+    };
+
+    window.addEventListener('mousemove', resetTimer);
+    window.addEventListener('keydown', resetTimer);
+    window.addEventListener('click', resetTimer);
+    window.addEventListener('touchstart', resetTimer);
+    window.idleListenersAdded = true;
+}
+
+let backupInterval = null;
+function setupBackupReminder() {
+    if (backupInterval) clearInterval(backupInterval);
+    // Check every 3 hours of app uptime
+    backupInterval = setInterval(() => {
+        if (currentUser && currentUser.role === 'master') {
+            addNotification({
+                id: 'backup-reminder-' + Date.now(),
+                title: currentLocale.settings.backup || "Sauvegarde",
+                message: currentLocale.settings.backup_reminder || "N'oubliez pas de sauvegarder vos données !"
+            });
+        }
+    }, 3 * 60 * 60 * 1000);
+}
+
 
 function refreshShellUI() {
     if (!currentLocale.nav) return;
@@ -62,6 +202,36 @@ function showScreen(id) {
         const el = document.getElementById(s);
         if (el) el.style.display = (s === id) ? 'flex' : 'none';
     });
+
+    if (id === 'setup-screen' || id === 'login-screen') {
+        const container = id === 'setup-screen' ? document.getElementById('setup-step-1') : document.querySelector('.login-container');
+        if (container && !container.querySelector('.support-card')) {
+            const support = document.createElement('div');
+            support.className = 'support-card mt-6 pt-4';
+            support.style = 'border-top: 1px dashed var(--border); text-align: center;';
+            support.innerHTML = `
+                <p class="text-muted mb-4" style="font-size: 0.85rem; font-weight: 700; letter-spacing: 1px;">🆘 CONTACT SUPPORT</p>
+                <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 15px; background: var(--bg-main); padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border); width: 100%; max-width: 280px;">
+                        <div style="min-width: 32px; height: 32px; background: #ff7900; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: white; font-size: 0.5rem;">ORANGE</div>
+                        <a href="tel:+237655520270" style="text-decoration: none; color: var(--text-main); font-weight: 600; font-family: 'Outfit'; font-size: 0.95rem;">+237 655 520 270</a>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 15px; background: var(--bg-main); padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border); width: 100%; max-width: 280px;">
+                        <div style="min-width: 32px; height: 32px; background: #ffcc00; border: 2px solid #004f9f; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #004f9f; font-size: 0.6rem;">MTN</div>
+                        <a href="tel:+237650566676" style="text-decoration: none; color: var(--text-main); font-weight: 600; font-family: 'Outfit'; font-size: 0.95rem;">+237 650 566 676</a>
+                    </div>
+                    <div style="display: flex; justify-content: center; gap: 20px; margin-top: 8px;">
+                        <a href="https://wa.me/237655520270" target="_blank" title="WhatsApp" style="background: #25d366; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);">💬</a>
+                        <a href="https://www.facebook.com/profile.php?id=61589430943584" target="_blank" title="Facebook" style="background: #1877f2; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: bold; font-family: sans-serif; box-shadow: 0 4px 10px rgba(24, 119, 242, 0.3);">f</a>
+                        <a href="mailto:storemanagersupport@gmail.com" title="Email" style="background: var(--bg-sidebar); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);">✉️</a>
+                    </div>
+                </div>
+                <div class="mt-4 text-muted" style="font-size: 0.75rem; font-weight: 500;">storemanagersupport@gmail.com</div>
+            `;
+            container.appendChild(support);
+        }
+    }
+
     // Auto-focus the password field when login screen appears
     if (id === 'login-screen') {
         const label = document.getElementById('label-password');
@@ -120,7 +290,7 @@ async function switchView(viewId) {
         else if (viewId === 'suppliers') await renderSuppliers();
         else if (viewId === 'expenses') await renderExpenses();
         else if (viewId === 'reports') renderReports();
-        else if (viewId === 'settings') renderSettings();
+        else if (viewId === 'settings') await renderSettings();
 
         // Force focus on the first input found in the new view
         setTimeout(() => {
@@ -135,8 +305,8 @@ async function renderSales() {
     document.getElementById('view-container').innerHTML = `
         <div class="sales-tabs"><button class="sales-tab-btn active" id="tab-pos">🛒 ${currentLocale.sales.title}</button><button class="sales-tab-btn" id="tab-history">📜 ${currentLocale.sales.history}</button></div>
         <div id="sales-content" class="mt-4"></div>`;
-    document.getElementById('tab-pos').onclick = () => { renderPOS(); document.getElementById('tab-pos').classList.add('active'); document.getElementById('tab-history').classList.remove('active'); };
-    document.getElementById('tab-history').onclick = () => { renderSalesHistory(); document.getElementById('tab-history').classList.add('active'); document.getElementById('tab-pos').classList.remove('active'); };
+    document.getElementById('tab-pos').onclick = async () => { await renderPOS(); document.getElementById('tab-pos').classList.add('active'); document.getElementById('tab-history').classList.remove('active'); };
+    document.getElementById('tab-history').onclick = async () => { await renderSalesHistory(); document.getElementById('tab-history').classList.add('active'); document.getElementById('tab-pos').classList.remove('active'); };
     await renderPOS();
 }
 
@@ -152,12 +322,14 @@ async function renderPOS() {
             </div>
             <div class="cart-section card">
                 <h3>${currentLocale.sales.cart}</h3><div id="cart-list" class="cart-items"></div>
-                <div class="cart-total">${currentLocale.sales.total}: <span id="cart-total-value">0 XAF</span></div>
+                <div class="cart-total">${currentLocale.sales.total}: <span id="cart-total-value">0 ${currentSettings.currency || 'XAF'}</span></div>
                 <button id="btn-checkout" class="btn btn-primary w-full" onclick="checkout()" disabled>${currentLocale.sales.checkout}</button>
             </div>
         </div>`;
     displayProducts(allProducts);
     updateCartUI();
+    updateNotifUI(); // Also ensure Notif UI is refreshed on POS load if needed
+
 }
 
 function displayProducts(products) {
@@ -168,7 +340,7 @@ function displayProducts(products) {
         const card = document.createElement('div');
         card.className = 'product-card';
         card.style.cursor = 'pointer';
-        card.innerHTML = `<h3>${p.name}</h3><p>${p.selling_price} XAF</p><small>Stock: ${p.quantity}</small>`;
+        card.innerHTML = `<h3>${p.name}</h3><p>${p.selling_price} ${currentSettings.currency || 'XAF'}</p><small>Stock: ${p.quantity}</small>`;
 
         // Left Click: Add 1
         card.addEventListener('click', () => addToCart(p, 1));
@@ -199,6 +371,7 @@ window.addToCart = (p, n = 1) => {
     }
     if (existing) existing.qty += n;
     else cart.push({ ...p, qty: n });
+    saveCart();
     updateCartUI();
 };
 
@@ -207,11 +380,12 @@ window.updateCartUI = () => {
     if (!list) return;
     list.innerHTML = cart.length ? cart.map(i => `<div class="cart-item"><div class="cart-item-info"><strong>${i.name}</strong><br><small>${i.qty} x ${i.selling_price}</small></div><div class="cart-item-price">${(i.qty * i.selling_price).toLocaleString()}</div><button class="btn-icon" onclick="removeFromCart(${i.id})">DELETE</button></div>`).join('') : `<p class="text-muted text-center py-8">${currentLocale.sales.empty_cart}</p>`;
     const total = cart.reduce((s, i) => s + (i.qty * i.selling_price), 0);
-    document.getElementById('cart-total-value').textContent = total.toLocaleString() + ' XAF';
+    const cur = currentSettings.currency || 'XAF';
+    document.getElementById('cart-total-value').textContent = total.toLocaleString() + ' ' + cur;
     document.getElementById('btn-checkout').disabled = cart.length === 0;
 };
 
-window.removeFromCart = (id) => { cart = cart.filter(i => i.id !== id); updateCartUI(); };
+window.removeFromCart = (id) => { cart = cart.filter(i => i.id !== id); saveCart(); updateCartUI(); };
 
 window.checkout = async () => {
     const btn = document.getElementById('btn-checkout');
@@ -221,34 +395,43 @@ window.checkout = async () => {
         const res = await window.electronAPI.completeSale({ cashierId: currentUser.id, items: cart, total });
         if (res.success) {
             cart = [];
+            saveCart();
             updateCartUI();
+
             renderPOS();
 
             // USE DATA DIRECTLY FROM RESULT
             const filePath = await generateAndSaveReceipt(res.saleId, res);
 
-            // Show Low Stock Alerts (Persistent in Notif Center)
+            // Show Stock Alerts (Persistent in Notif Center)
             if (res.lowStockAlerts && res.lowStockAlerts.length > 0) {
                 res.lowStockAlerts.forEach(a => {
                     const product = allProducts.find(p => p.name === a.name);
+                    const isEmpty = a.qty === 0;
+                    const title = isEmpty
+                        ? (currentLocale.notifications?.stock_empty_title || `Stock Épuisé: ${a.name}`).replace('{name}', a.name)
+                        : (currentLocale.notifications?.stock_low_title || `Stock Bas: ${a.name}`).replace('{name}', a.name);
+                    const message = isEmpty
+                        ? (currentLocale.notifications?.stock_empty_msg || `${a.name} est complètement épuisé.`).replace('{name}', a.name)
+                        : (currentLocale.notifications?.stock_low_msg || `Il ne reste que ${a.qty} unités.`).replace('{name}', a.name).replace('{qty}', a.qty);
                     addNotification({
                         id: Date.now() + Math.random(),
-                        title: `Stock Bas: ${a.name}`,
-                        message: `Il ne reste que ${a.qty} unités.`,
+                        title,
+                        message,
                         supplierId: product ? product.supplier_id : null,
                         supplierName: product ? (product.supplier_name || 'Non lié') : 'Inconnu'
                     });
                 });
             }
 
-            if (filePath && confirm("Vente validée! Voulez-vous voir le reçu?")) {
+            if (filePath && confirm(currentLocale.sales.sale_success_receipt || "Vente validée! Voulez-vous voir le reçu?")) {
                 await window.electronAPI.openFile(filePath);
             }
         } else {
-            alert("Erreur validation: " + res.error);
+            alert(currentLocale.sales.validation_error || "Erreur validation: " + res.error);
         }
     } catch (err) {
-        alert("Critique: " + err.message);
+        alert(currentLocale.sales.critical_error || "Critique: " + err.message);
     } finally {
         btn.disabled = false;
     }
@@ -269,6 +452,7 @@ async function generateAndSaveReceipt(id, preData = null) {
     try {
         const data = preData || await window.electronAPI.getSaleDetails(id);
         if (!data || !data.sale) {
+            console.error("Sale data load failure for ID:", id, "Data:", data);
             alert("❌ Error: Cannot load sale data #" + id);
             return null;
         }
@@ -295,7 +479,7 @@ async function generateAndSaveReceipt(id, preData = null) {
         doc.line(10, y, 70, y);
         doc.setFontSize(10);
         const totalAmt = data.sale ? data.sale.total_amount : 0;
-        doc.text(`${currentLocale.receipt.total || 'TOTAL'}: ${totalAmt.toLocaleString()} XAF`, 70, y + 8, { align: 'right' });
+        doc.text(`${currentLocale.receipt.total || 'TOTAL'}: ${totalAmt.toLocaleString()} ${currentSettings.currency || 'XAF'}`, 70, y + 8, { align: 'right' });
 
         doc.setFontSize(8);
         const cashier = data.sale && data.sale.cashier_name ? data.sale.cashier_name : 'Admin';
@@ -309,7 +493,7 @@ async function generateAndSaveReceipt(id, preData = null) {
         const arrayBuffer = doc.output('arraybuffer');
         return await window.electronAPI.saveReceipt(id, arrayBuffer);
     } catch (e) {
-        alert("PDF Error: " + e.message);
+        alert(currentLocale.sales.pdf_error || "PDF Error: " + e.message);
         return null;
     }
 }
@@ -361,7 +545,7 @@ function renderInventoryRows(products, isMaster) {
         <tr>
             <td><strong>${p.name}</strong></td>
             <td><span class="badge badge-outline">${p.category_name || 'General'}</span></td>
-            <td>${p.selling_price.toLocaleString()} XAF</td>
+            <td>${p.selling_price.toLocaleString()} ${currentSettings.currency || 'XAF'}</td>
             <td>${p.quantity}</td>
             <td><span class="status-pill ${statusClass}">${statusText}</span></td>
             ${isMaster ? `<td>
@@ -382,7 +566,7 @@ async function renderSalesHistory() {
     const history = await window.electronAPI.getSalesHistory() || [];
     document.getElementById('sales-content').innerHTML = `
         <div class="card animate-fade-in"><table class="data-table"><thead><tr><th>#ID</th><th>${currentLocale.receipt.date}</th><th>${currentLocale.sales.total}</th><th>${currentLocale.sales.receipt}</th></tr></thead>
-        <tbody>${history.map(s => `<tr><td>${s.id}</td><td>${new Date(s.sale_date).toLocaleString()}</td><td>${s.total_amount.toLocaleString()}</td><td><button class="btn-icon" onclick="printHistoryReceipt(${s.id})">📄</button></td></tr>`).join('')}</tbody></table></div>`;
+        <tbody>${history.map(s => `<tr><td>${s.id}</td><td>${new Date(s.sale_date).toLocaleString()}</td><td>${s.total_amount.toLocaleString()}</td><td><button class="btn btn-outline" style="padding: 4px 8px; font-size: 0.8rem;" onclick="printHistoryReceipt(${s.id})">${currentLocale.common.print}</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 window.printHistoryReceipt = async (id) => { const path = await generateAndSaveReceipt(id); if (path) window.electronAPI.openFile(path); };
 
@@ -408,7 +592,7 @@ async function renderSettings() {
         document.getElementById('set-tab-users').onclick = () => renderSettingsTab('users');
     }
 
-    renderSettingsTab('general');
+    await renderSettingsTab('general');
 }
 
 async function renderSettingsTab(tab) {
@@ -425,33 +609,146 @@ async function renderSettingsTab(tab) {
         usersTab.style.color = (tab === 'users') ? 'var(--primary)' : 'var(--text-muted)';
     }
 
+    const status = await window.electronAPI.checkAppStatus();
+
     if (tab === 'general') {
+
+        const allCurrencies = [
+            {code:'XAF',name:'CFA Franc BEAC (Cameroon, Central Africa)'},
+            {code:'USD',name:'US Dollar (United States)'},
+            {code:'EUR',name:'Euro (European Union)'},
+            {code:'GBP',name:'British Pound (United Kingdom)'},
+            {code:'NGN',name:'Nigerian Naira (Nigeria)'},
+            {code:'GHS',name:'Ghanaian Cedi (Ghana)'},
+            {code:'XOF',name:'CFA Franc BCEAO (West Africa)'},
+            {code:'ZAR',name:'South African Rand (South Africa)'},
+            {code:'KES',name:'Kenyan Shilling (Kenya)'},
+            {code:'EGP',name:'Egyptian Pound (Egypt)'},
+            {code:'MAD',name:'Moroccan Dirham (Morocco)'},
+            {code:'TND',name:'Tunisian Dinar (Tunisia)'},
+            {code:'ETB',name:'Ethiopian Birr (Ethiopia)'},
+            {code:'UGX',name:'Ugandan Shilling (Uganda)'},
+            {code:'TZS',name:'Tanzanian Shilling (Tanzania)'},
+            {code:'RWF',name:'Rwandan Franc (Rwanda)'},
+            {code:'GBP',name:'British Pound (UK)'},
+            {code:'CAD',name:'Canadian Dollar (Canada)'},
+            {code:'AUD',name:'Australian Dollar (Australia)'},
+            {code:'CHF',name:'Swiss Franc (Switzerland)'},
+            {code:'SEK',name:'Swedish Krona (Sweden)'},
+            {code:'MXN',name:'Mexican Peso (Mexico)'},
+            {code:'AED',name:'UAE Dirham (UAE)'},
+            {code:'SAR',name:'Saudi Riyal (Saudi Arabia)'},
+            {code:'TRY',name:'Turkish Lira (Turkey)'},
+            {code:'RUB',name:'Russian Ruble (Russia)'},
+        ];
+
         panel.innerHTML = `
-            <div class="animate-fade-in" style="max-width: 500px;">
-                <h3 class="mb-4">${currentLocale.settings.shop_name}</h3>
-                <div class="input-group">
-                    <label>${currentLocale.settings.shop_name}</label>
-                    <input type="text" id="set-name" value="${currentSettings.name}" ${!isMaster ? 'disabled' : ''} style="padding: 1rem; font-size: 1.1rem; ${!isMaster ? 'background: var(--bg-muted); cursor: not-allowed;' : ''}">
-                </div>
-                <div class="grid grid-cols-2 gap-4 mt-4">
+            <div class="animate-fade-in" style="max-width: 600px; display: grid; gap: 2rem;">
+                
+                <!-- Group 1: Identity -->
+                <div class="card" style="padding: 1.5rem;">
+                    <h3 class="mb-4" style="color: var(--primary);">🏢 ${currentLocale.settings.shop}</h3>
                     <div class="input-group">
-                        <label>${currentLocale.settings.language}</label>
-                        <select id="set-lang" class="w-full p-3" style="border-radius: 8px; border: 1px solid var(--border);">
-                            <option value="fr" ${currentSettings.language === 'fr' ? 'selected' : ''}>Français</option>
-                            <option value="en" ${currentSettings.language === 'en' ? 'selected' : ''}>English</option>
-                        </select>
+                        <label>${currentLocale.settings.shop_name}</label>
+                        <input type="text" id="set-name" value="${currentSettings.name}" ${!isMaster ? 'disabled' : ''} style="padding: 1rem;">
                     </div>
-                    <div class="input-group">
-                        <label>${currentLocale.settings.theme}</label>
-                        <select id="set-theme" class="w-full p-3" style="border-radius: 8px; border: 1px solid var(--border);">
-                            <option value="light" ${currentSettings.theme === 'light' ? 'selected' : ''}>☀️ Light</option>
-                            <option value="dark" ${currentSettings.theme === 'dark' ? 'selected' : ''}>🌙 Dark</option>
-                        </select>
+                    <div class="grid grid-cols-2 gap-4 mt-4">
+                        <div class="input-group">
+                            <label>${currentLocale.settings.language}</label>
+                            <select id="set-lang" class="w-full p-3" style="border-radius: 8px; border: 1px solid var(--border);">
+                                <option value="fr" ${currentSettings.language === 'fr' ? 'selected' : ''}>Français</option>
+                                <option value="en" ${currentSettings.language === 'en' ? 'selected' : ''}>English</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>${currentLocale.settings.theme}</label>
+                            <select id="set-theme" class="w-full p-3" style="border-radius: 8px; border: 1px solid var(--border);">
+                                <option value="light" ${currentSettings.theme === 'light' ? 'selected' : ''}>☀️ Light</option>
+                                <option value="dark" ${currentSettings.theme === 'dark' ? 'selected' : ''}>🌙 Dark</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
-                <button onclick="saveAdvancedSettings()" class="btn btn-primary mt-8" style="padding: 1rem 2rem;">${currentLocale.settings.apply}</button>
+
+                <!-- Group 2: Regional & Security -->
+                <div class="card" style="padding: 1.5rem;">
+                    <h3 class="mb-4" style="color: var(--primary);">🌐 ${currentLocale.settings.regional_security || 'Regional & Security'}</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="input-group">
+                            <label>${currentLocale.settings.currency || 'Currency'}</label>
+                            <select id="set-currency" class="w-full p-3" ${!isMaster ? 'disabled' : ''} style="border-radius: 8px; border: 1px solid var(--border);">
+                                ${allCurrencies.map(c => `<option value="${c.code}" ${(currentSettings.currency || 'XAF') === c.code ? 'selected' : ''}>${c.code} — ${c.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>${currentLocale.settings.idle_logout || 'Idle Logout (Minutes)'}</label>
+                            <input type="number" id="set-idle" value="${Math.round(idleTimeLimit / 60000) || 3}" min="1" max="60" ${!isMaster ? 'disabled' : ''} style="padding: 0.8rem;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group 3: Data Management -->
+                <div class="card" style="padding: 1.5rem;">
+                    <h3 class="mb-4" style="color: var(--primary);">💾 ${currentLocale.settings.data_management || 'Data Management'}</h3>
+                    <div class="flex items-center justify-between gap-4 p-4" style="background: var(--bg-main); border-radius: 12px; border: 1px solid var(--border);">
+                        <div>
+                            <h4 style="margin:0;">${currentLocale.settings.backup}</h4>
+                            <p class="text-muted" style="font-size: 0.8rem; margin:0;">${currentLocale.settings.backup_reminder}</p>
+                        </div>
+                        <button onclick="triggerBackup()" class="btn btn-outline" style="white-space: nowrap;">${currentLocale.settings.backup_now}</button>
+                    </div>
+
+                    ${isMaster ? `
+                    <div class="mt-6 pt-6 border-t" style="border-top: 1px solid var(--border);">
+                        <h4 class="mb-3">🔑 ${currentLocale.settings.license_info || 'License Information'}</h4>
+                        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg-main); border-radius: 10px; border: 1px solid var(--border); width: fit-content;">
+                            <div style="font-weight: 700; color: var(--primary); font-size: 0.9rem; letter-spacing: 0.5px;">
+                                ${(status.planType || 'Standard').toUpperCase()} ${currentLocale.settings.plan || 'PLAN'}
+                            </div>
+                            <div style="width: 1px; height: 16px; background: var(--border);"></div>
+                            <div class="text-muted" style="font-size: 0.85rem; font-weight: 500;" id="license-status-msg">
+                                <!-- Dynamic Status -->
+                            </div>
+                        </div>
+                    </div>
+                    ` : ''}
+                </div>
+
+                <button onclick="saveAdvancedSettings()" class="btn btn-primary mt-4" style="padding: 1.25rem; font-size: 1.1rem; font-weight: 700;">${currentLocale.settings.apply}</button>
             </div>
         `;
+
+        const statusMsgEl = document.getElementById('license-status-msg');
+        if (statusMsgEl) {
+            let msg = status.statusMessage || 'Active';
+            if (!status.isActivated) {
+                msg = currentLocale.settings.unlicensed || "Unlicensed";
+            } else if (status.isExpired) {
+                msg = currentLocale.settings.expired || "Expired";
+            } else if (status.expiryDate) {
+                const diffMs = new Date(status.expiryDate) - new Date();
+                if (diffMs > 0) {
+                    const dLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+                    if (diffMs < 60 * 60 * 1000) {
+                        const mins = Math.ceil(diffMs / (1000 * 60));
+                        msg = (currentLocale.settings.mins_remaining || "Reste {mins} min").replace('{mins}', mins);
+                    } else if (diffMs < 24 * 60 * 60 * 1000) {
+                        msg = currentLocale.settings.expires_today || "Expire aujourd'hui";
+                    } else {
+                        msg = (currentLocale.settings.days_remaining || "Reste {days} jours").replace('{days}', dLeft);
+                    }
+                }
+            }
+            statusMsgEl.textContent = msg;
+        }
+
+        window.filterCurrencyList = (val) => {
+            const sel = document.getElementById('set-currency');
+            if (!sel) return;
+            Array.from(sel.options).forEach(o => {
+                o.style.display = o.text.toLowerCase().includes(val.toLowerCase()) ? '' : 'none';
+            });
+        };
     } else if (tab === 'users') {
         const users = await window.electronAPI.getUsers() || [];
         panel.innerHTML = `
@@ -490,7 +787,7 @@ window.showAddUserModal = () => {
         <form onsubmit="saveUser(event)" class="p-6">
             <div class="input-group mb-4">
                 <label>${currentLocale.settings.full_name}</label>
-                <input type="text" id="u-name" required placeholder="Ex: Jean Dupont">
+                <input type="text" id="u-name" required placeholder="${currentLocale.suppliers.example_name || "Ex: Jean Dupont"}">
             </div>
             <div class="input-group">
                 <label>${currentLocale.settings.access_code}</label>
@@ -527,6 +824,10 @@ window.showChangePasswordModal = (id, username) => {
     const html = `
         <div class="modal-header"><h3>${currentLocale.settings.change_password} - ${username}</h3><button onclick="closeModal()" class="close-btn">&times;</button></div>
         <form onsubmit="saveUserPassword(event, ${id})" class="p-6">
+            <div class="input-group mb-4">
+                <label>${currentLocale.settings.admin_code}</label>
+                <input type="password" id="u-admin-pass" required placeholder="••••">
+            </div>
             <div class="input-group">
                 <label>${currentLocale.settings.new_password}</label>
                 <input type="password" id="u-new-pass" required placeholder="••••">
@@ -541,20 +842,24 @@ window.showChangePasswordModal = (id, username) => {
 
 window.saveUserPassword = async (e, id) => {
     e.preventDefault();
+    const adminPassword = document.getElementById('u-admin-pass').value;
     const newPassword = document.getElementById('u-new-pass').value;
 
-    const res = await window.electronAPI.updateUserPassword({ id, newPassword });
+    const res = await window.electronAPI.updateUserPassword({ id, newPassword, adminPassword });
     if (res.success) {
         closeModal();
         showToast(currentLocale.common.success, "success");
     } else {
         if (res.error === 'PASSWORD_MATCH_MASTER') {
             showToast(currentLocale.settings.master_password_error, "error");
+        } else if (res.error === 'ADMIN_AUTH_FAILED') {
+            showToast(currentLocale.login.error, "error"); // Reuse "Incorrect password"
         } else {
             showToast(currentLocale.common.error + ": " + res.error, "error");
         }
     }
 };
+
 
 window.deleteUser = async (id) => {
     if (confirm(currentLocale.common.confirm || "Are you sure?")) {
@@ -578,6 +883,8 @@ window.saveAdvancedSettings = async () => {
     const name = nameEl ? nameEl.value : currentSettings.name;
     const lang = langEl.value;
     const theme = themeEl.value;
+    const currencyEl = document.getElementById('set-currency');
+    const currency = currencyEl ? currencyEl.value : (currentSettings.currency || 'XAF');
 
     try {
         // Save User-Specific Preferences
@@ -593,6 +900,22 @@ window.saveAdvancedSettings = async () => {
 
         currentSettings.language = lang;
         currentSettings.theme = theme;
+        const currency = document.getElementById('set-currency').value;
+        const idleMins = parseInt(document.getElementById('set-idle').value) || 3;
+
+        currentSettings.name = name;
+        currentSettings.language = lang;
+        currentSettings.theme = theme;
+        currentSettings.currency = currency;
+        idleTimeLimit = idleMins * 60000;
+
+        // Persist globally
+        if (currentUser.role === 'master') {
+            await window.electronAPI.saveSetting('currency', currency);
+            // Save idle limit to user preferences or global? Let's use global for now.
+            await window.electronAPI.saveSetting('idle_timeout', idleTimeLimit.toString());
+        }
+
 
         // Apply Immediately
         document.documentElement.setAttribute('data-theme', theme);
@@ -608,9 +931,19 @@ window.saveAdvancedSettings = async () => {
         renderSettings();
     } catch (err) {
         console.error("Save Error:", err);
-        showToast("Error saving settings", "error");
+        showToast(currentLocale.settings.save_error || "Error saving settings", "error");
     }
 };
+
+window.triggerBackup = async () => {
+    const res = await window.electronAPI.backupDatabase();
+    if (res.success) {
+        showToast(currentLocale.common.success + " " + res.path, "success");
+    } else if (res.error !== 'Cancelled') {
+        showToast(currentLocale.common.error + ": " + res.error, "error");
+    }
+};
+
 
 async function renderAnalytics() {
     const summary = await window.electronAPI.getAnalyticsSummary() || {};
@@ -625,26 +958,28 @@ async function renderAnalytics() {
     const growthVal = bi.growth.previous > 0 ? ((bi.growth.current - bi.growth.previous) / bi.growth.previous * 100).toFixed(1) : 0;
     const growthClass = growthVal >= 0 ? 'status-ok' : 'status-low';
 
+    const cur = currentSettings.currency || 'XAF';
+
     document.getElementById('view-container').innerHTML = `
         <div class="analytics-view animate-fade-in space-y-6">
             <!-- Row 1: Summary Stats -->
             <div class="grid grid-cols-4 gap-4 mb-6">
                 <div class="card glass p-4 border-l-4" style="border-color: var(--primary);">
                     <small class="text-muted font-bold">${currentLocale.analytics.sales.toUpperCase()}</small>
-                    <div class="text-2xl font-bold">${totalSales.toLocaleString()}</div>
+                    <div class="text-2xl font-bold">${totalSales.toLocaleString()} ${cur}</div>
                     <div class="text-xs mt-2 ${growthClass}">${growthVal >= 0 ? '↑' : '↓'} ${Math.abs(growthVal)}% vs last month</div>
                 </div>
                 <div class="card glass p-4 border-l-4" style="border-color: #10b981;">
                     <small class="text-muted font-bold">${currentLocale.analytics.net_cash.toUpperCase()}</small>
-                    <div class="text-2xl font-bold">${netCash.toLocaleString()}</div>
+                    <div class="text-2xl font-bold">${netCash.toLocaleString()} ${cur}</div>
                 </div>
                 <div class="card glass p-4 border-l-4" style="border-color: #f59e0b;">
                     <small class="text-muted font-bold">${currentLocale.analytics.stock_value.toUpperCase()}</small>
-                    <div class="text-2xl font-bold">${bi.inventoryVal.cost.toLocaleString()}</div>
+                    <div class="text-2xl font-bold">${bi.inventoryVal.cost.toLocaleString()} ${cur}</div>
                 </div>
                 <div class="card glass p-4 border-l-4" style="border-color: #ef4444;">
                     <small class="text-muted font-bold">${currentLocale.analytics.expenses.toUpperCase()}</small>
-                    <div class="text-2xl font-bold">${totalExpenses.toLocaleString()}</div>
+                    <div class="text-2xl font-bold">${totalExpenses.toLocaleString()} ${cur}</div>
                 </div>
             </div>
 
@@ -687,7 +1022,7 @@ async function renderAnalytics() {
                 </div>
                 <div class="card p-6 bg-primary text-white" style="background: var(--primary);">
                     <h3 style="color: white;">💡 ${currentLocale.analytics.insight_title}</h3>
-                    <p class="mt-4 opacity-90">${currentLocale.analytics.insight_prefix} <strong>${bi.inventoryVal.retail.toLocaleString()} XAF</strong> ${currentLocale.analytics.insight_suffix} 
+                    <p class="mt-4 opacity-90">${currentLocale.analytics.insight_prefix} <strong>${bi.inventoryVal.retail.toLocaleString()} ${cur}</strong> ${currentLocale.analytics.insight_suffix} 
                     ${growthVal > 0 ? currentLocale.analytics.insight_growing : currentLocale.analytics.insight_optimizing}</p>
                 </div>
             </div>
@@ -696,7 +1031,7 @@ async function renderAnalytics() {
     // Render Cashier Performance
     const cashierData = await window.electronAPI.getCashierPerformance() || [];
     document.getElementById('cashier-stats-body').innerHTML = cashierData.map(c => `
-        <tr><td><strong>${c.username}</strong></td><td>${c.transactions}</td><td>${c.revenue.toLocaleString()} XAF</td></tr>
+        <tr><td><strong>${c.username}</strong></td><td>${c.transactions}</td><td>${c.revenue.toLocaleString()} ${cur}</td></tr>
     `).join('');
 
     // --- Chart Implementations ---
@@ -707,7 +1042,7 @@ async function renderAnalytics() {
         data: {
             labels: bi.topProducts.map(p => p.name),
             datasets: [{
-                label: currentLocale.analytics.revenue + ' (XAF)',
+                label: currentLocale.analytics.revenue + ' (' + (currentSettings.currency || 'XAF') + ')',
                 data: bi.topProducts.map(p => p.revenue),
                 backgroundColor: 'rgba(79, 70, 229, 0.8)',
                 borderRadius: 5
@@ -767,7 +1102,7 @@ function renderSalesChart(data) {
         data: {
             labels: labels,
             datasets: [{
-                label: 'Ventes (XAF)',
+                label: `Ventes (${currentSettings.currency || 'XAF'})`,
                 data: values,
                 borderColor: '#6366f1',
                 backgroundColor: 'rgba(99, 102, 241, 0.1)',
@@ -805,7 +1140,6 @@ async function renderSuppliers() {
                     <thead>
                         <tr>
                             <th>${currentLocale.suppliers.name}</th>
-                            <th>${currentLocale.suppliers.contact}</th>
                             <th>${currentLocale.suppliers.phone}</th>
                             <th>${currentLocale.suppliers.email}</th>
                             <th>${currentLocale.suppliers.address}</th>
@@ -825,7 +1159,6 @@ function renderSupplierRows(suppliers, isMaster) {
     return suppliers.map(s => `
         <tr>
             <td><strong>${s.name}</strong></td>
-            <td>${s.contact_person || '-'}</td>
             <td>${s.phone || '-'}</td>
             <td>${s.email || '-'}</td>
             <td><small>${s.address || '-'}</small></td>
@@ -834,13 +1167,12 @@ function renderSupplierRows(suppliers, isMaster) {
                 <button onclick="deleteSupplier(${s.id})" class="btn-icon" title="Supprimer" style="color: #ef4444;">DELETE</button>
             </td>` : ''}
         </tr>`).join('');
-}
+};
 
 window.filterSuppliers = async (val) => {
     const allSuppliers = await window.electronAPI.getSuppliers() || [];
     const filtered = allSuppliers.filter(s =>
-        s.name.toLowerCase().includes(val.toLowerCase()) ||
-        (s.contact_person && s.contact_person.toLowerCase().includes(val.toLowerCase()))
+        s.name.toLowerCase().includes(val.toLowerCase())
     );
     const tbody = document.getElementById('suppliers-tbody');
     if (tbody) tbody.innerHTML = renderSupplierRows(filtered, currentUser?.role === 'master');
@@ -860,10 +1192,6 @@ window.showSupplierModal = async (id = null) => {
                 <div class="input-group">
                     <label>${currentLocale.suppliers.name}</label>
                     <input type="text" id="s-name" value="${s.name}" required>
-                </div>
-                <div class="input-group">
-                    <label>${currentLocale.suppliers.contact}</label>
-                    <input type="text" id="s-contact" value="${s.contact_person || ''}">
                 </div>
                 <div class="input-group">
                     <label>${currentLocale.suppliers.phone}</label>
@@ -893,7 +1221,6 @@ window.saveSupplier = async (e, id) => {
     const supplier = {
         id,
         name: document.getElementById('s-name').value,
-        contact_person: document.getElementById('s-contact').value,
         phone: document.getElementById('s-phone').value,
         email: document.getElementById('s-email').value,
         address: document.getElementById('s-address').value
@@ -902,18 +1229,18 @@ window.saveSupplier = async (e, id) => {
     if (res.success) {
         closeModal();
         renderSuppliers();
-        showToast("Fournisseur enregistré avec succès!", "success");
+        showToast(currentLocale.suppliers.save_success || "Fournisseur enregistré avec succès!", "success");
     } else {
-        alert("Erreur: " + res.error);
+        showToast("Erreur: " + res.error, "error");
     }
 };
 
 window.deleteSupplier = async (id) => {
-    if (confirm("Supprimer ce fournisseur ? Cette action est irréversible.")) {
+    if (confirm(currentLocale.suppliers.confirm_delete || "Supprimer ce fournisseur ? Cette action est irréversible.")) {
         const res = await window.electronAPI.deleteSupplier(id);
         if (res.success) {
             renderSuppliers();
-            showToast("Fournisseur supprimé.", "info");
+            showToast(currentLocale.suppliers.delete_success || "Fournisseur supprimé.", "info");
         }
     }
 };
@@ -954,7 +1281,7 @@ function renderExpenseRows(expenses, isMaster) {
             <td>${new Date(e.expense_date).toLocaleDateString()}</td>
             <td><strong>${e.description}</strong></td>
             <td><span class="badge badge-outline">${e.category || 'General'}</span></td>
-            <td style="color: #ef4444; font-weight: 600;">-${e.amount.toLocaleString()} XAF</td>
+            <td style="color: #ef4444; font-weight: 600;">-${e.amount.toLocaleString()} ${currentSettings.currency || 'XAF'}</td>
             ${isMaster ? `<td>
                 <button onclick="deleteExpense(${e.id})" class="btn-icon" title="${currentLocale.common.delete}" style="color: #ef4444;">DELETE</button>
             </td>` : ''}
@@ -977,11 +1304,11 @@ window.showExpenseModal = () => {
         <form onsubmit="saveExpense(event)" class="p-6">
             <div class="input-group mb-4">
                 <label>${currentLocale.expenses.description}</label>
-                <input type="text" id="e-desc" placeholder="Ex: Rent, Electricity..." required>
+                <input type="text" id="e-desc" placeholder="${currentLocale.expenses.example_expense || "Ex: Rent, Electricity..."}" required>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div class="input-group">
-                    <label>${currentLocale.expenses.amount} (XAF)</label>
+                    <label>${currentLocale.expenses.amount} (${currentSettings.currency || 'XAF'})</label>
                     <input type="number" id="e-amount" min="1" required>
                 </div>
                 <div class="input-group">
@@ -1015,18 +1342,18 @@ window.saveExpense = async (e) => {
     if (res.success) {
         closeModal();
         renderExpenses();
-        showToast("Dépense enregistrée!", "success");
+        showToast(currentLocale.expenses.save_success || "Dépense enregistrée!", "success");
     } else {
         showToast(currentLocale.common.error + ": " + res.error, "error");
     }
 };
 
 window.deleteExpense = async (id) => {
-    if (confirm("Supprimer cette dépense ?")) {
+    if (confirm(currentLocale.expenses.confirm_delete || "Supprimer cette dépense ?")) {
         const res = await window.electronAPI.deleteExpense(id);
         if (res.success) {
             renderExpenses();
-            showToast("Dépense supprimée.", "info");
+            showToast(currentLocale.expenses.delete_success || "Dépense supprimée.", "info");
         }
     }
 };
@@ -1040,7 +1367,7 @@ function renderReports() {
                     <h3>${currentLocale.reports.daily}</h3>
                     <p class="text-muted">${currentLocale.reports.daily} summary.</p>
                 </div>
-                <div class="card p-6 text-center hover-scale" style="cursor: pointer;" onclick="generateStockReport()">
+                <div class="card p-6 text-center hover-scale" style="cursor: pointer;" onclick="showReportOptions('stock')">
                     <div style="font-size: 3rem; margin-bottom: 1rem;">📦</div>
                     <h3>${currentLocale.reports.stock}</h3>
                     <p class="text-muted">${currentLocale.reports.stock} status.</p>
@@ -1050,7 +1377,8 @@ function renderReports() {
                     <h3>${currentLocale.reports.expenses}</h3>
                     <p class="text-muted">${currentLocale.reports.expenses} summary.</p>
                 </div>
-                <div class="card p-6 text-center hover-scale" style="cursor: pointer; grid-column: span 3;" onclick="generateMonthlyReport()">
+                <div class="card p-6 text-center hover-scale" style="cursor: pointer; grid-column: span 3;" onclick="showReportOptions('monthly')">
+
                     <div style="font-size: 3rem; margin-bottom: 1rem;">📈</div>
                     <h3>${currentLocale.reports.monthly}</h3>
                     <p class="text-muted">${currentLocale.reports.monthly} analysis.</p>
@@ -1063,28 +1391,62 @@ function renderReports() {
         </div>`;
 }
 
-window.showReportOptions = (type) => {
+window.showReportOptions = async (type) => {
     const container = document.getElementById('report-options');
     container.style.display = 'block';
 
     if (type === 'daily') {
+        const products = await window.electronAPI.getProducts() || [];
         container.innerHTML = `
             <h3>${currentLocale.reports.options}: ${currentLocale.reports.daily}</h3>
-            <div class="flex gap-4 mt-4 items-center">
-                <input type="date" id="report-date" value="${new Date().toISOString().split('T')[0]}" class="search-input">
-                <button onclick="generateDailyReport()" class="btn btn-primary">${currentLocale.reports.generate}</button>
-            </div>`;
+            <div class="grid grid-cols-2 gap-4 mt-4">
+                <div class="input-group">
+                    <label>${currentLocale.reports.period || 'Date'}</label>
+                    <input type="date" id="report-date" value="${new Date().toISOString().split('T')[0]}" class="search-input">
+                </div>
+                <div class="input-group">
+                    <label>${currentLocale.analytics.product || 'Product'}</label>
+                    <select id="report-product" class="search-input">
+                        <option value="">${currentLocale.common.all || 'All Products'}</option>
+                        ${products.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+            <button onclick="generateDailyReport()" class="btn btn-primary mt-6">${currentLocale.reports.generate}</button>`;
+    } else if (type === 'monthly') {
+        const products = await window.electronAPI.getProducts() || [];
+        container.innerHTML = `
+            <h3>${currentLocale.reports.options}: ${currentLocale.reports.monthly}</h3>
+            <div class="input-group mt-4">
+                <label>${currentLocale.analytics.product || 'Product'}</label>
+                <select id="report-product-monthly" class="search-input">
+                    <option value="">${currentLocale.common.all || 'All Products'}</option>
+                    ${products.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+                </select>
+            </div>
+            <button onclick="generateMonthlyReport()" class="btn btn-primary mt-6">${currentLocale.reports.generate}</button>`;
+    } else if (type === 'stock') {
+        container.innerHTML = `
+            <h3>${currentLocale.reports.options}: ${currentLocale.reports.stock}</h3>
+            <div class="input-group mt-4 flex items-center gap-3">
+                <input type="checkbox" id="stock-alerts-only" style="width: 20px; height: 20px;">
+                <label for="stock-alerts-only">${currentLocale.reports.alerts_only || 'Alerts Only (Low/Depleted)'}</label>
+            </div>
+            <button onclick="generateStockReport()" class="btn btn-primary mt-6">${currentLocale.reports.generate}</button>`;
     } else if (type === 'expenses') {
         container.innerHTML = `
             <h3>${currentLocale.reports.options}: ${currentLocale.reports.expenses}</h3>
             <p class="text-muted mt-2">${currentLocale.reports.expenses} summary.</p>
             <button onclick="generateExpenseReport()" class="btn btn-primary mt-4">${currentLocale.reports.generate}</button>`;
     }
+
 };
 
 window.generateDailyReport = async () => {
     const date = document.getElementById('report-date').value;
-    const sales = await window.electronAPI.getDailySales(date);
+    const productId = document.getElementById('report-product').value;
+    const sales = await window.electronAPI.getDailySales({ date, productId });
+
     if (!sales || sales.length === 0) return showToast(currentLocale.common.error + ": No sales found for this date.", "error");
 
     const doc = new jspdf.jsPDF();
@@ -1093,13 +1455,13 @@ window.generateDailyReport = async () => {
     doc.setFontSize(10);
     doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 14, 28);
 
-    const tableData = sales.map(s => [s.id, new Date(s.sale_date).toLocaleTimeString(), s.cashier_name || 'Admin', s.total_amount.toLocaleString() + ' XAF']);
+    const tableData = sales.map(s => [s.id, new Date(s.sale_date).toLocaleTimeString(), s.cashier_name || 'Admin', s.total_amount.toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]);
 
     doc.autoTable({
         startY: 35,
         head: [['ID', currentLocale.receipt.date, currentLocale.sales.cashier, currentLocale.sales.total]],
         body: tableData,
-        foot: [['', '', 'TOTAL:', sales.reduce((sum, s) => sum + s.total_amount, 0).toLocaleString() + ' XAF']],
+        foot: [['', '', 'TOTAL:', sales.reduce((sum, s) => sum + s.total_amount, 0).toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]],
         theme: 'striped'
     });
 
@@ -1109,8 +1471,16 @@ window.generateDailyReport = async () => {
 };
 
 window.generateStockReport = async () => {
-    const products = await window.electronAPI.getProducts() || [];
+    let products = await window.electronAPI.getProducts() || [];
+    const alertsOnly = document.getElementById('stock-alerts-only')?.checked;
+    if (alertsOnly) {
+        products = products.filter(p => p.quantity <= p.low_stock_threshold);
+    }
+
+    if (products.length === 0) return showToast(currentLocale.common.error + ": No items to report.", "error");
+
     const doc = new jspdf.jsPDF();
+
     doc.setFontSize(18);
     doc.setTextColor(79, 70, 229);
     doc.text(currentLocale.reports.stock.toUpperCase(), 105, 20, { align: 'center' });
@@ -1155,14 +1525,14 @@ window.generateExpenseReport = async () => {
         new Date(e.expense_date).toLocaleDateString(),
         e.description,
         e.category || 'General',
-        e.amount.toLocaleString() + ' XAF'
+        e.amount.toLocaleString() + ' ' + (currentSettings.currency || 'XAF')
     ]);
 
     doc.autoTable({
         startY: 35,
         head: [[currentLocale.expenses.date, currentLocale.expenses.description, currentLocale.expenses.category, currentLocale.expenses.amount]],
         body: tableData,
-        foot: [['', '', 'TOTAL:', expenses.reduce((sum, e) => sum + e.amount, 0).toLocaleString() + ' XAF']],
+        foot: [['', '', 'TOTAL:', expenses.reduce((sum, e) => sum + e.amount, 0).toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]],
         theme: 'grid'
     });
 
@@ -1172,7 +1542,11 @@ window.generateExpenseReport = async () => {
 };
 
 window.generateMonthlyReport = async () => {
-    const data = await window.electronAPI.getMonthlyReportData();
+    const sel = document.getElementById('report-product-monthly');
+    const productId = sel?.value;
+    const productName = productId ? sel.options[sel.selectedIndex].text : null;
+    
+    const data = await window.electronAPI.getMonthlyReportData(productId);
     if (!data) return alert(currentLocale.common.error);
 
     const doc = new jspdf.jsPDF();
@@ -1187,7 +1561,14 @@ window.generateMonthlyReport = async () => {
     doc.setTextColor(100);
     doc.text(`${currentLocale.settings.shop}: ${currentSettings.name}`, 20, 45);
     doc.text(`${currentLocale.reports.period}: ${data.period}`, 20, 52);
-    doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 20, 59);
+    if (productName) {
+        doc.setFont('helvetica', 'bold');
+        doc.text(`${currentLocale.analytics.product || 'Product'}: ${productName}`, 20, 59);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 20, 66);
+    } else {
+        doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 20, 59);
+    }
 
     // Summary Boxes
     doc.setFillColor(245, 247, 250);
@@ -1198,13 +1579,13 @@ window.generateMonthlyReport = async () => {
     doc.setFontSize(10);
     doc.text(currentLocale.analytics.sales.toUpperCase(), 25, 80);
     doc.setFontSize(16);
-    doc.text(`${data.totalSales.toLocaleString()} XAF`, 25, 95);
+    doc.text(`${data.totalSales.toLocaleString()} ${currentSettings.currency || 'XAF'}`, 25, 95);
 
     doc.setFontSize(10);
     doc.text(currentLocale.analytics.profit.toUpperCase(), 115, 80);
     doc.setFontSize(16);
     doc.setTextColor(16, 185, 129);
-    doc.text(`${data.netProfit.toLocaleString()} XAF`, 115, 95);
+    doc.text(`${data.netProfit.toLocaleString()} ${currentSettings.currency || 'XAF'}`, 115, 95);
 
     // Details Table
     doc.autoTable({
@@ -1212,7 +1593,7 @@ window.generateMonthlyReport = async () => {
         head: [[currentLocale.reports.indicator, currentLocale.reports.value]],
         body: [
             [currentLocale.analytics.transactions, data.transactionCount],
-            [currentLocale.analytics.expenses, `${data.totalExpenses.toLocaleString()} XAF`],
+            [currentLocale.analytics.expenses, `${data.totalExpenses.toLocaleString()} ${currentSettings.currency || 'XAF'}`],
             [currentLocale.reports.top_category, data.topCategory ? data.topCategory.name : 'N/A'],
             [currentLocale.reports.margin, `${((data.netProfit / (data.totalSales || 1)) * 100).toFixed(1)}%`]
         ],
@@ -1253,6 +1634,45 @@ async function checkMonthlyReport() {
 
 
 function setupEventListeners() {
+    // Activation & Setup
+    const btnActivate = document.getElementById('btn-activate');
+    if (btnActivate) btnActivate.onclick = async () => {
+        const key = document.getElementById('license-key').value;
+        const uuid = document.getElementById('setup-uuid').value;
+        if (!key) return showToast(currentLocale.settings.enter_key || "Veuillez entrer une clé", "error");
+
+        const res = await window.electronAPI.activateLicense({ key, uuid });
+        if (res.success) {
+            const status = await window.electronAPI.checkAppStatus();
+            if (status.hasMaster) {
+                showToast(currentLocale.settings.license_activated_welcome || "Licence activée ! Bon retour.", "success");
+                init(); // Will automatically show login screen
+            } else {
+                document.getElementById('setup-step-1').style.display = 'none';
+                document.getElementById('setup-step-2').style.display = 'block';
+                showToast(currentLocale.settings.license_activated || "Licence activée avec succès", "success");
+            }
+        } else {
+            showToast(res.error, "error");
+        }
+    };
+
+    const setupForm = document.getElementById('setup-form');
+    if (setupForm) setupForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const storeName = document.getElementById('setup-store-name').value;
+        const username = document.getElementById('setup-username').value;
+        const password = document.getElementById('setup-password').value;
+
+        const res = await window.electronAPI.setupApp({ storeName, username, password });
+        if (res.success) {
+            showToast(currentLocale.settings.setup_complete || "Installation terminée !", "success");
+            init(); // Re-initialize to show login screen
+        } else {
+            showToast(res.error, "error");
+        }
+    };
+
     const f = document.getElementById('login-form');
     if (f) f.onsubmit = async (e) => {
         e.preventDefault();
@@ -1280,7 +1700,7 @@ function setupEventListeners() {
                 err.style.display = 'block';
             }
         } catch (e) {
-            err.textContent = "Erreur de connexion.";
+            err.textContent = currentLocale.login.connection_error || "Erreur de connexion.";
             err.style.display = 'block';
         }
     };
@@ -1288,11 +1708,14 @@ function setupEventListeners() {
     const lo = document.getElementById('btn-logout');
     if (lo) lo.onclick = () => {
         currentUser = null;
-        cart = [];
+        // cart = []; // REMOVED: Keep cart on logout as per user request
+        // saveCart();
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+
         closeModal();
         showScreen('login-screen');
     };
+
 
     // Notification Bell
     const btnNotif = document.getElementById('btn-notifications');
@@ -1338,11 +1761,11 @@ window.showProductModal = async (id = null) => {
                     <input type="number" id="m-threshold" value="${p.low_stock_threshold}" min="1">
                 </div>
                 <div class="input-group">
-                    <label>${currentLocale.inventory.cost} (XAF)</label>
+                    <label>${currentLocale.inventory.cost} (${currentSettings.currency || 'XAF'})</label>
                     <input type="number" id="m-cost" value="${p.cost_price}" min="0">
                 </div>
                 <div class="input-group">
-                    <label>${currentLocale.inventory.selling} (XAF)</label>
+                    <label>${currentLocale.inventory.selling} (${currentSettings.currency || 'XAF'})</label>
                     <input type="number" id="m-price" value="${p.selling_price}" min="0" required>
                 </div>
                 <div class="input-group col-span-2">
@@ -1439,6 +1862,7 @@ window.confirmQuantity = (p) => {
 // --- Notification Center ---
 window.addNotification = (notif) => {
     notifications.unshift(notif);
+    saveNotifications();
     updateNotifUI();
     showToast(`🔔 ${notif.title}`, 'warning');
 };
@@ -1470,11 +1894,13 @@ window.updateNotifUI = () => {
 window.dismissNotif = (e, id) => {
     e.stopPropagation();
     notifications = notifications.filter(n => n.id !== id);
+    saveNotifications();
     updateNotifUI();
 };
 
 window.clearNotifications = () => {
     notifications = [];
+    saveNotifications();
     updateNotifUI();
 };
 
@@ -1485,7 +1911,9 @@ window.treatNotification = async (id) => {
     if (id === 'monthly-report-alert' || notif.id === 'monthly-report-alert') {
         await generateMonthlyReport();
         notifications = notifications.filter(n => n.id !== id && n.id !== 'monthly-report-alert');
+        saveNotifications();
         updateNotifUI();
+
         const dropdown = document.getElementById('notif-dropdown');
         if (dropdown) dropdown.style.display = 'none';
         return;
@@ -1499,10 +1927,65 @@ window.treatNotification = async (id) => {
             filterSuppliers(notif.supplierName);
         }
         notifications = notifications.filter(n => n.id !== id);
+        saveNotifications();
         updateNotifUI();
+
         const dropdown = document.getElementById('notif-dropdown');
         if (dropdown) dropdown.style.display = 'none';
     }
 };
 
+window.showRecoveryModal = async (e) => {
+    e.preventDefault();
+    const mid = await window.electronAPI.getMachineId();
+    
+    const html = `
+        <div class="modal-header"><h3>${currentLocale.login.recovery_title}</h3><button onclick="closeModal()" class="close-btn">&times;</button></div>
+        <div class="p-6">
+            <p class="text-muted mb-4" style="font-size: 0.9rem;">${currentLocale.login.recovery_msg}</p>
+            <div class="input-group mb-4">
+                <label>Machine ID</label>
+                <input type="text" value="${mid}" readonly style="background: var(--bg-muted); font-family: monospace;">
+            </div>
+            <form onsubmit="performMasterReset(event, '${mid}')">
+                <div class="input-group mb-4">
+                    <label>${currentLocale.login.reset_key_label}</label>
+                    <input type="password" id="reset-key" required placeholder="XXXXX-XXXXX-XXXXX-RESET-XXXXX">
+                </div>
+                <div class="input-group mb-4">
+                    <label>${currentLocale.login.new_master_pass}</label>
+                    <input type="password" id="reset-new-pass" required placeholder="••••">
+                </div>
+                <button type="submit" class="btn btn-primary w-full mt-4">${currentLocale.common.save}</button>
+            </form>
+        </div>
+    `;
+    const m = document.getElementById('modal-container');
+    document.getElementById('modal-content').innerHTML = html;
+    m.style.display = 'flex';
+};
+
+window.performMasterReset = async (e, mid) => {
+    e.preventDefault();
+    const key = document.getElementById('reset-key').value;
+    const newPassword = document.getElementById('reset-new-pass').value;
+
+    const res = await window.electronAPI.resetMasterPassword({ key, uuid: mid, newPassword });
+    if (res.success) {
+        closeModal();
+        showToast(currentLocale.common.success, "success");
+    } else {
+        showToast(currentLocale.common.error + ": " + res.error, "error");
+    }
+};
+
+window.forceRefreshUUID = async () => {
+    const newId = await window.electronAPI.refreshMachineId();
+    const input = document.getElementById('machine-id');
+    if (input) input.value = newId;
+    showToast(currentLocale.settings.uuid_regenerated || "UUID régénéré avec succès.", "success");
+};
+
 init();
+
+

@@ -10,9 +10,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     
     // Licensing & Setup
     getMachineId: () => ipcRenderer.invoke('get-machine-id'),
+    refreshMachineId: () => ipcRenderer.invoke('refresh-machine-id'),
     checkAppStatus: () => ipcRenderer.invoke('check-app-status'),
-    activateLicense: (key, uuid) => ipcRenderer.invoke('activate-license', { key, uuid }),
+
+    activateLicense: (data) => ipcRenderer.invoke('activate-license', data),
+    resetMasterPassword: (data) => ipcRenderer.invoke('reset-master-password', data),
     setupApp: (data) => ipcRenderer.invoke('setup-app', data),
+
     
     // Authentication
     login: (credentials) => ipcRenderer.invoke('login', credentials),
@@ -32,7 +36,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Sales
     completeSale: (data) => ipcRenderer.invoke('complete-sale', data),
     getSalesHistory: () => ipcRenderer.invoke('get-sales-history'),
-    getSaleDetails: (id) => ipcRenderer.invoke('get-sale-details'),
+    getSaleDetails: (id) => ipcRenderer.invoke('get-sale-details', id),
     
     // Analytics
     getAnalyticsSummary: () => ipcRenderer.invoke('get-analytics-summary'),
@@ -49,7 +53,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Reports
     getDailySales: (date) => ipcRenderer.invoke('get-daily-sales', date),
     getLowStockReport: () => ipcRenderer.invoke('get-low-stock-report'),
-    getMonthlyReportData: () => ipcRenderer.invoke('get-monthly-report-data'),
+    getMonthlyReportData: (productId) => ipcRenderer.invoke('get-monthly-report-data', productId),
     
     // Suppliers
     getSuppliers: () => ipcRenderer.invoke('get-suppliers'),
@@ -61,5 +65,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     
     // File Management
     saveReceipt: (id, buffer) => ipcRenderer.invoke('save-receipt', { id, buffer }),
-    openFile: (filePath) => ipcRenderer.invoke('open-file', filePath)
+    openFile: (filePath) => ipcRenderer.invoke('open-file', filePath),
+    backupDatabase: () => ipcRenderer.invoke('backup-database')
 });

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -73,9 +73,9 @@ ipcMain.handle('get-locale', async (event, lang) => {
 ipcMain.handle('get-settings', async () => {
   try {
     const settings = await get('SELECT * FROM store_settings WHERE id = 1');
-    return settings || { language: 'fr', theme: 'light' };
+    return settings || { language: 'fr', theme: 'light', currency: 'XAF' };
   } catch (error) {
-    return { language: 'fr', theme: 'light' };
+    return { language: 'fr', theme: 'light', currency: 'XAF' };
   }
 });
 
@@ -84,33 +84,89 @@ ipcMain.on('save-setting', async (event, { key, value }) => {
 });
 
 // Licensing & Setup
-ipcMain.handle('get-machine-id', () => {
-  return machineIdSync();
+ipcMain.handle('get-machine-id', async () => {
+  let id = "";
+  try {
+    id = machineIdSync();
+  } catch (e) {
+    console.error("Machine ID Error:", e);
+  }
+
+  // Fallback to persisted ID if machineIdSync fails or returns empty
+  if (!id) {
+    const persisted = await get('SELECT uuid FROM license WHERE id = 1');
+    if (persisted && persisted.uuid) {
+      id = persisted.uuid;
+    } else {
+      // Generate a stable-ish random ID and store it temporarily or just return it
+      id = "SM-" + Math.random().toString(36).substring(2, 12).toUpperCase();
+    }
+  }
+  return id;
 });
+
+ipcMain.handle('refresh-machine-id', async () => {
+  const newId = "SM-" + Math.random().toString(36).substring(2, 12).toUpperCase();
+  return newId;
+});
+
 
 ipcMain.handle('check-app-status', async () => {
   const license = await get('SELECT * FROM license WHERE id = 1');
   const masterUser = await get('SELECT * FROM users WHERE role = "master"');
   
+  let daysLeft = null;
+  let isExpired = false;
+  let statusMessage = "Unlicensed";
+  
+  if (license && license.expiry_date) {
+    const expiry = new Date(license.expiry_date);
+    const now = new Date();
+    const diffMs = expiry - now;
+
+    if (diffMs <= 0) {
+      isExpired = true;
+      daysLeft = 0;
+      statusMessage = "Expired";
+    } else {
+      daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      if (diffMs < 60 * 60 * 1000) { // Less than 1 hour
+        const mins = Math.ceil(diffMs / (1000 * 60));
+        statusMessage = `${mins} mins remaining`;
+      } else if (diffMs < 24 * 60 * 60 * 1000) { // Less than 1 day
+        statusMessage = `Expires today`;
+      } else {
+        statusMessage = `${daysLeft} days remaining`;
+      }
+    }
+  }
+
   return {
-    isActivated: !!license,
+    isActivated: !!license && !isExpired,
+    isExpired: isExpired,
+    daysLeft: daysLeft,
+    statusMessage: statusMessage,
     hasMaster: !!masterUser,
-    machineId: machineIdSync()
+    machineId: machineIdSync(),
+    planType: license ? license.plan_type : null,
+    maxCashiers: license ? license.max_cashiers : 'UNL',
+    expiryDate: license ? license.expiry_date : null,
+    resetNonce: license ? license.reset_nonce : 0
   };
 });
 
-const SECRET = "SM-2026-YOUNGZBRAIN-SECRET-X9K2";
-const DURATION_CODES = ["2W", "1M", "2M", "3M", "6M", "1Y", "PERM"];
 
+const SECRET = "YOUNGZ-BRAIN-STORE-2024";
+const DURATIONS = ["5M", "2W", "1MO", "2MO", "3MO", "4MO", "5MO", "6MO", "7MO", "8MO", "9MO", "10MO", "11MO", "1YR", "PERM"];
+const LIMITS = ["1", "2", "3", "5", "10", "20", "UNL"];
 
-function generateKey(machineId, durationCode = "PERM") {
+function generateKey(machineId, code = "PERM") {
     const mid = machineId.trim().toLowerCase().replace(/-/g, "").replace(/ /g, "");
-    const data = `${mid}:${durationCode}`;
+    const data = `${mid}:${code}`;
     const hmac = crypto.createHmac('sha256', SECRET);
     hmac.update(data);
     const raw = hmac.digest('hex').toUpperCase();
     
-    // Group into 5x5 (Matches Python output)
     let grouped = [];
     for (let i = 0; i < 25; i += 5) {
         grouped.push(raw.substring(i, i + 5));
@@ -118,32 +174,134 @@ function generateKey(machineId, durationCode = "PERM") {
     return grouped.join("-");
 }
 
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const EPOCH = 1704067200000; // Jan 1, 2024
+
+function decode32(str) {
+  let res = 0;
+  for (let char of str) {
+    const idx = ALPHABET.indexOf(char);
+    if (idx === -1) return -1;
+    res = (res * 32) + idx;
+  }
+  return res;
+}
+
 function verifyKey(machineId, key) {
-    key = key.trim().toUpperCase();
-    for (const code of DURATION_CODES) {
-        if (crypto.timingSafeEqual(Buffer.from(generateKey(machineId, code)), Buffer.from(key))) {
-            return code;
-        }
+  key = key.trim().toUpperCase();
+  const parts = key.split('-');
+  
+  // New Format: SIG1-SIG2-SIG3-EXP-META (5 segments)
+  if (parts.length === 5) {
+    const [s1, s2, s3, s4, s5] = parts;
+    const mid = machineId.trim().toLowerCase().replace(/-/g, "").replace(/ /g, "");
+    
+    // Check Signature
+    const data = `${mid}:${s4}:${s5}`;
+    const hmac = crypto.createHmac('sha256', SECRET);
+    hmac.update(data);
+    const sig = hmac.digest('hex').toUpperCase();
+    
+    if (sig.startsWith(s1 + s2 + s3)) {
+      const minsSinceEpoch = decode32(s4);
+      const metaValue = decode32(s5);
+      if (minsSinceEpoch === -1 || metaValue === -1) return null;
+
+      const expiryTime = EPOCH + (minsSinceEpoch * 60000);
+      const nonce = metaValue & 0x1FFF; // 13 bits
+      const planIdx = (metaValue >> 13) & 0xF; // 4 bits
+      const limitIdx = (metaValue >> 17) & 0x7; // 3 bits
+
+      return {
+        duration: DURATIONS[planIdx] || 'CUSTOM',
+        limit: LIMITS[limitIdx] || 'UNL',
+        fixedExpiry: new Date(expiryTime).toISOString()
+      };
     }
-    return null;
+  }
+
+  // Fallback: Legacy simple HMAC keys
+  for (const d of DURATIONS) {
+    for (const l of LIMITS) {
+      const code = `${d}:C${l}`;
+      if (generateKey(machineId, code) === key) {
+        return { duration: d, limit: l };
+      }
+    }
+  }
+  return null;
 }
 
 ipcMain.handle('activate-license', async (event, { key, uuid }) => {
-  const planCode = verifyKey(uuid, key);
+  const info = verifyKey(uuid, key);
   
-  if (!planCode) {
+  if (!info) {
     return { success: false, error: 'Clé de licence invalide pour cette machine' };
+  }
+
+  // Check if key is already expired (for generation-based keys)
+  if (info.fixedExpiry && new Date(info.fixedExpiry) < new Date()) {
+    return { success: false, error: 'Cette clé de licence a déjà expiré' };
   }
   
   try {
-    const expiryDate = planCode === 'PERM' ? '2099-12-31' : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]; // Simplified for now
-    await run('INSERT INTO license (id, license_key, uuid, plan_type, expiry_date) VALUES (1, ?, ?, ?, ?)', 
-      [key, uuid, planCode, expiryDate]);
+    const { duration: planCode, limit: maxCashiers, fixedExpiry } = info;
+    let expiryDate = fixedExpiry;
+
+    if (!expiryDate) {
+      // Legacy path: Calculate expiry from activation date
+      let ms = 0;
+      if (planCode === '5M') ms = 5 * 60 * 1000;
+      else if (planCode === '2W') ms = 14 * 24 * 60 * 60 * 1000;
+      else if (planCode.endsWith('MO')) ms = parseInt(planCode) * 30 * 24 * 60 * 60 * 1000;
+      else if (planCode === '1YR') ms = 365 * 24 * 60 * 60 * 1000;
+
+      expiryDate = planCode === 'PERM' ? '2099-12-31T23:59:59.000Z' : new Date(Date.now() + ms).toISOString();
+    }
+    
+    await run('DELETE FROM license'); 
+    await run('INSERT INTO license (id, license_key, uuid, plan_type, expiry_date, max_cashiers) VALUES (1, ?, ?, ?, ?, ?)', 
+      [key, uuid, planCode, expiryDate, maxCashiers]);
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
   }
 });
+
+ipcMain.handle('reset-master-password', async (event, { key, uuid, newPassword }) => {
+    try {
+        const mid = uuid.trim().toLowerCase().replace(/-/g, "").replace(/ /g, "");
+        const parts = key.trim().toUpperCase().split('-');
+        
+        let isValid = false;
+        if (parts.length === 5 && parts[3] === 'RESET') {
+            const [s1, s2, s3, _, s5] = parts;
+            const data = `${mid}:RESET:${s5}`;
+            const hmac = crypto.createHmac('sha256', SECRET).update(data).digest('hex').toUpperCase();
+            if (hmac.startsWith(s1 + s2 + s3)) {
+                isValid = true;
+            }
+        }
+        
+        if (isValid) {
+            // Check if key already used
+            const license = await get('SELECT last_reset_key FROM license WHERE id = 1');
+            if (license && license.last_reset_key === key) {
+                return { success: false, error: 'Cette clé a déjà été utilisée' };
+            }
+            
+            const hashed = hashPassword(newPassword);
+            await run('UPDATE users SET password_hash = ? WHERE role = "master"', [hashed]);
+            await run('UPDATE license SET last_reset_key = ? WHERE id = 1', [key]);
+            return { success: true };
+        }
+        return { success: false, error: 'Clé de récupération invalide' };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+
 
 
 ipcMain.handle('setup-app', async (event, { storeName, username, password }) => {
@@ -174,6 +332,17 @@ ipcMain.handle('get-users', async () => {
 
 ipcMain.handle('add-user', async (event, { username, password, role }) => {
   try {
+    const license = await get('SELECT max_cashiers FROM license WHERE id = 1');
+    const limit = license ? license.max_cashiers : 'UNL';
+
+    if (limit !== 'UNL') {
+      const cashiersCount = await get('SELECT COUNT(*) as count FROM users WHERE role = "cashier"');
+      if (cashiersCount.count >= parseInt(limit)) {
+        return { success: false, error: `Limite de licence atteinte (${limit} caissiers max)` };
+      }
+    }
+
+    // Block if matches Master Password
     const master = await get('SELECT password_hash FROM users WHERE role = "master"');
     if (master) {
       const hashedIncoming = crypto.createHash('sha256').update(password).digest('hex');
@@ -181,28 +350,48 @@ ipcMain.handle('add-user', async (event, { username, password, role }) => {
         return { success: false, error: 'PASSWORD_MATCH_MASTER' };
       }
     }
-    await run('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)', [username, password, role]);
+
+    // Block if matches ANY other user's password
+    const existingWithPass = await get('SELECT id FROM users WHERE password_hash = ? OR password_hash = ?', [password, crypto.createHash('sha256').update(password).digest('hex')]);
+    if (existingWithPass) {
+        return { success: false, error: 'Ce mot de passe est déjà utilisé par un autre utilisateur.' };
+    }
+
+    const passToSave = role === 'master' ? crypto.createHash('sha256').update(password).digest('hex') : password;
+    await run('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)', [username, passToSave, role]);
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
   }
 });
 
-ipcMain.handle('update-user-password', async (event, { id, newPassword }) => {
+ipcMain.handle('update-user-password', async (event, { id, newPassword, adminPassword }) => {
   try {
+    // Verify Admin Password
+    const master = await get('SELECT password_hash FROM users WHERE role = "master"');
+    if (!master) return { success: false, error: 'Master account not found' };
+    
+    const hashedAdminIncoming = crypto.createHash('sha256').update(adminPassword).digest('hex');
+    if (adminPassword !== master.password_hash && hashedAdminIncoming !== master.password_hash) {
+      return { success: false, error: 'ADMIN_AUTH_FAILED' };
+    }
+
     const targetUser = await get('SELECT role FROM users WHERE id = ?', [id]);
     if (!targetUser) return { success: false, error: 'User not found' };
 
     if (targetUser.role !== 'master') {
-      const master = await get('SELECT password_hash FROM users WHERE role = "master"');
-      if (master) {
-        const hashedIncoming = crypto.createHash('sha256').update(newPassword).digest('hex');
-        if (newPassword === master.password_hash || hashedIncoming === master.password_hash) {
-          return { success: false, error: 'PASSWORD_MATCH_MASTER' };
-        }
+      const hashedIncoming = crypto.createHash('sha256').update(newPassword).digest('hex');
+      if (newPassword === master.password_hash || hashedIncoming === master.password_hash) {
+        return { success: false, error: 'PASSWORD_MATCH_MASTER' };
       }
     }
     
+    // Block if matches ANY other user's password (excluding the current user)
+    const existingWithPass = await get('SELECT id FROM users WHERE id != ? AND (password_hash = ? OR password_hash = ?)', [id, newPassword, crypto.createHash('sha256').update(newPassword).digest('hex')]);
+    if (existingWithPass) {
+        return { success: false, error: 'Ce mot de passe est déjà utilisé par un autre utilisateur.' };
+    }
+
     // Master passwords are saved as SHA256 hashes
     const passToSave = targetUser.role === 'master' ? crypto.createHash('sha256').update(newPassword).digest('hex') : newPassword;
     
@@ -212,6 +401,7 @@ ipcMain.handle('update-user-password', async (event, { id, newPassword }) => {
     return { success: false, error: err.message };
   }
 });
+
 
 ipcMain.handle('save-user-preference', async (event, { userId, language, theme }) => {
   try {
@@ -532,33 +722,58 @@ ipcMain.handle('delete-expense', async (event, id) => {
 
 // --- Reports ---
 
-ipcMain.handle('get-daily-sales', async (event, date) => {
-  const sql = `
+ipcMain.handle('get-daily-sales', async (event, { date, productId }) => {
+  let sql = `
     SELECT s.*, u.username as cashier_name 
     FROM sales s 
     LEFT JOIN users u ON s.cashier_id = u.id 
+    JOIN sale_items si ON s.id = si.sale_id
     WHERE date(s.sale_date) = ? AND s.status = "completed"
   `;
-  return await query(sql, [date]);
+  const params = [date];
+  
+  if (productId) {
+    sql += ' AND si.product_id = ?';
+    params.push(productId);
+  }
+  
+  sql += ' GROUP BY s.id'; // Avoid duplicates if multiple items in one sale
+  return await query(sql, params);
 });
 
-ipcMain.handle('get-monthly-report-data', async () => {
+
+ipcMain.handle('get-monthly-report-data', async (event, productId) => {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - 30);
     const startStr = startDate.toISOString().split('T')[0];
 
-    const sales = await get('SELECT SUM(total_amount) as total, COUNT(*) as count FROM sales WHERE status = "completed" AND sale_date >= ?', [startStr]);
-    const expenses = await get('SELECT SUM(amount) as total FROM expenses WHERE expense_date >= ?', [startStr]);
-    const profit = await get(`
+    let salesSql = 'SELECT SUM(s.total_amount) as total, COUNT(DISTINCT s.id) as count FROM sales s';
+    let profitSql = `
         SELECT SUM(si.quantity * (si.unit_price - p.cost_price)) as total
         FROM sale_items si
         JOIN sales s ON si.sale_id = s.id
         JOIN products p ON si.product_id = p.id
-        WHERE s.status = "completed" AND s.sale_date >= ?
-    `, [startStr]);
+    `;
+    let salesParams = [startStr];
+    let profitParams = [startStr];
+
+    if (productId) {
+        salesSql += ' JOIN sale_items si ON s.id = si.sale_id WHERE s.status = "completed" AND s.sale_date >= ? AND si.product_id = ?';
+        salesParams.push(productId);
+        
+        profitSql += ' WHERE s.status = "completed" AND s.sale_date >= ? AND si.product_id = ?';
+        profitParams.push(productId);
+    } else {
+        salesSql += ' WHERE s.status = "completed" AND s.sale_date >= ?';
+        profitSql += ' WHERE s.status = "completed" AND s.sale_date >= ?';
+    }
+
+    const sales = await get(salesSql, salesParams);
+    const expenses = await get('SELECT SUM(amount) as total FROM expenses WHERE expense_date >= ?', [startStr]);
+    const profit = await get(profitSql, profitParams);
 
     return {
-        period: `Du ${startStr} au Aujourd'hui`,
+        period: `Last 30 Days (${productId ? 'Filtered' : 'All Products'})`,
         totalSales: sales.total || 0,
         transactionCount: sales.count || 0,
         totalExpenses: expenses.total || 0,
@@ -570,10 +785,12 @@ ipcMain.handle('get-monthly-report-data', async () => {
             JOIN sale_items si ON p.id = si.product_id
             JOIN sales s ON si.sale_id = s.id
             WHERE s.status = "completed" AND s.sale_date >= ?
+            ${productId ? 'AND si.product_id = ?' : ''}
             GROUP BY c.id ORDER BY total DESC LIMIT 1
-        `, [startStr])
+        `, productId ? [startStr, productId] : [startStr])
     };
 });
+
 
 // --- Suppliers ---
 
@@ -604,6 +821,26 @@ ipcMain.handle('delete-supplier', async (event, id) => {
     return { success: false, error: err.message };
   }
 });
+
+ipcMain.handle('backup-database', async () => {
+  const result = await dialog.showSaveDialog({
+    title: 'Sauvegarder la base de données',
+    defaultPath: path.join(app.getPath('documents'), `store_backup_${new Date().toISOString().split('T')[0]}.db`),
+    filters: [{ name: 'SQLite Database', extensions: ['db'] }]
+  });
+
+  if (!result.canceled && result.filePath) {
+    try {
+      const dbPath = path.join(app.getPath('userData'), 'store.db');
+      fs.copyFileSync(dbPath, result.filePath);
+      return { success: true, path: result.filePath };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+  return { success: false, error: 'Cancelled' };
+});
+
 
 ipcMain.handle('save-receipt', async (event, { id, buffer }) => {
     const receiptsDir = path.join(app.getPath('userData'), 'receipts');

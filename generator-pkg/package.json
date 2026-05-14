@@ -1,0 +1,19 @@
+{
+  "name": "key-generator",
+  "productName": "Key Generator",
+  "version": "1.0.0",
+  "description": "Admin License Key Generator",
+  "author": "Diyen_Yem_Brian",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.11.1",
+    "@electron-forge/maker-squirrel": "^7.11.1",
+    "@electron-forge/maker-zip": "^7.11.1",
+    "electron": "42.0.1"
+  }
+}

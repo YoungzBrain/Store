@@ -17,8 +17,12 @@
                 <p class="text-muted mb-4">Veuillez activer votre logiciel pour continuer.</p>
                 <div class="input-group">
                     <label>ID Machine (UUID)</label>
-                    <input type="text" id="machine-id" readonly>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="setup-uuid" readonly style="flex: 1;">
+                        <button onclick="forceRefreshUUID()" class="btn btn-outline" style="padding: 8px;" title="Générer un ID">🔄</button>
+                    </div>
                 </div>
+
                 <div class="input-group">
                     <label>Clé de Licence</label>
                     <input type="text" id="license-key" placeholder="XXXX-XXXX-XXXX-XXXX">
@@ -67,8 +71,12 @@
                     style="padding: 1.25rem; font-size: 1.1rem; font-weight: 700; margin-top: 2.5rem; border-radius: 12px; letter-spacing: 1px;">DÉVERROUILLER</button>
             </form>
             <div id="login-error" class="error-msg" style="display: none; margin-top: 1rem;"></div>
+            <div style="margin-top: 1.5rem;">
+                <a href="#" onclick="showRecoveryModal(event)" class="text-muted" style="font-size: 0.85rem; text-decoration: underline;">Code oublié ? Récupération</a>
+            </div>
         </div>
     </div>
+
 
     <!-- Main App Shell -->
     <div id="app-shell" class="screen" style="display: none;">
