@@ -645,10 +645,10 @@ ipcMain.handle('get-advanced-analytics', async () => {
     // 5. Inventory Valuation
     const inventoryVal = await get('SELECT SUM(quantity * cost_price) as cost, SUM(quantity * selling_price) as retail FROM products');
 
-    // 6. High Margin Products
+    // 6. High Margin Products (all products)
     const highMargins = await query(`
       SELECT name, ((selling_price - cost_price) / CAST(CASE WHEN selling_price > 0 THEN selling_price ELSE 1 END AS FLOAT) * 100) as margin 
-      FROM products WHERE selling_price > 0 ORDER BY margin DESC LIMIT 5
+      FROM products WHERE selling_price > 0 ORDER BY margin DESC
     `);
 
     return {
@@ -668,6 +668,54 @@ ipcMain.handle('get-advanced-analytics', async () => {
   } catch (err) {
     console.error("BI Analytics Error:", err);
     return null;
+  }
+});
+
+// --- Product Velocity ---
+ipcMain.handle('get-product-velocity', async () => {
+  try {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const cutoff = thirtyDaysAgo.toISOString();
+
+    // Get all products with their 30-day sales data
+    const products = await query(`
+      SELECT 
+        p.id, p.name, p.quantity, p.selling_price,
+        COALESCE(SUM(si.quantity), 0) as units_sold,
+        COALESCE(SUM(si.subtotal), 0) as revenue,
+        COUNT(DISTINCT s.id) as num_transactions,
+        MAX(s.sale_date) as last_sale_date
+      FROM products p
+      LEFT JOIN sale_items si ON p.id = si.product_id
+      LEFT JOIN sales s ON si.sale_id = s.id AND s.sale_date >= ? AND s.status = 'completed'
+      GROUP BY p.id
+      ORDER BY units_sold DESC
+    `, [cutoff]);
+
+    // Classify: fast = top 33% sellers (>avg sales), slow = sold but low, dead = 0 sales in 30 days
+    const avgSold = products.length > 0
+      ? products.reduce((sum, p) => sum + p.units_sold, 0) / products.length
+      : 0;
+
+    const fastSellers = [];
+    const slowMovers = [];
+    const deadProducts = [];
+
+    for (const p of products) {
+      if (p.units_sold === 0) {
+        deadProducts.push(p);
+      } else if (p.units_sold >= avgSold && avgSold > 0) {
+        fastSellers.push(p);
+      } else {
+        slowMovers.push(p);
+      }
+    }
+
+    return { fastSellers, slowMovers, deadProducts };
+  } catch (err) {
+    console.error('Product Velocity Error:', err);
+    return { fastSellers: [], slowMovers: [], deadProducts: [] };
   }
 });
 

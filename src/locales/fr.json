@@ -129,7 +129,20 @@
         "insight_prefix": "Basé sur votre rythme de vente actuel, la valeur de votre stock est estimée à",
         "insight_suffix": "en revenus potentiels.",
         "insight_growing": "Votre entreprise connaît une croissance régulière.",
-        "insight_optimizing": "Envisagez de revoir vos dépenses pour optimiser votre trésorerie."
+        "insight_optimizing": "Envisagez de revoir vos dépenses pour optimiser votre trésorerie.",
+        "velocity_title": "Vélocité des Produits",
+        "velocity_subtitle": "Analyse les ventes des 30 derniers jours pour classer chaque produit.",
+        "fast_sellers": "🔥 Ventes Rapides",
+        "slow_movers": "🐢 Ventes Lentes",
+        "dead_products": "💀 Produits Morts",
+        "fast_desc": "Se vend en moyenne ou plus — maintenez le stock !",
+        "slow_desc": "Se vend peu — envisagez des promotions.",
+        "dead_desc": "Aucune vente en 30 jours — à revoir ou liquider.",
+        "units_sold": "Unités Vendues",
+        "last_sale": "Dernière Vente",
+        "never": "Jamais",
+        "click_expand": "Cliquer pour agrandir",
+        "vs_last_month": "vs mois dernier"
     },
     "settings": {
         "title": "Paramètres",

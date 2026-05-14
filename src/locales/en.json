@@ -134,7 +134,20 @@
         "insight_prefix": "Based on your current sales velocity, your inventory value is estimated at",
         "insight_suffix": "in potential revenue.",
         "insight_growing": "Your business is growing steadily.",
-        "insight_optimizing": "Consider reviewing your expense breakdown to optimize net cash."
+        "insight_optimizing": "Consider reviewing your expense breakdown to optimize net cash.",
+        "velocity_title": "Product Velocity",
+        "velocity_subtitle": "Analyzes sales data from the last 30 days to classify every product.",
+        "fast_sellers": "🔥 Fast Sellers",
+        "slow_movers": "🐢 Slow Movers",
+        "dead_products": "💀 Dead Products",
+        "fast_desc": "Selling at or above average — keep stock high!",
+        "slow_desc": "Selling below average — consider promotions.",
+        "dead_desc": "Zero sales in 30 days — review or liquidate.",
+        "units_sold": "Units Sold",
+        "last_sale": "Last Sale",
+        "never": "Never",
+        "click_expand": "Click to expand",
+        "vs_last_month": "vs last month"
     },
     "settings": {
         "title": "Settings",

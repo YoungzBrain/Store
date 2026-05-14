@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getAdvancedAnalytics: () => ipcRenderer.invoke('get-advanced-analytics'),
     getCategoryAnalytics: () => ipcRenderer.invoke('get-category-analytics'),
     getCashierPerformance: () => ipcRenderer.invoke('get-cashier-performance'),
+    getProductVelocity: () => ipcRenderer.invoke('get-product-velocity'),
     
     // Expenses
     getExpenses: () => ipcRenderer.invoke('get-expenses'),

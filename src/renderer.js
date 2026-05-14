@@ -945,6 +945,39 @@ window.triggerBackup = async () => {
 };
 
 
+// --- Analytics Card Expand/Collapse ---
+window.expandAnalyticsCard = (cardId) => {
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    const overlay = document.getElementById('analytics-overlay');
+    const clone = card.cloneNode(true);
+    clone.id = cardId + '-expanded';
+    clone.style.cssText = `
+        position:fixed; inset:0; z-index:9999; margin:2rem; border-radius:16px;
+        background:var(--bg-card); box-shadow:0 25px 80px rgba(0,0,0,0.5);
+        overflow:auto; padding:2rem; cursor:default;
+    `;
+    clone.onclick = null;
+    const closeBtn = document.createElement('button');
+    closeBtn.innerHTML = '✕';
+    closeBtn.className = 'close-btn';
+    closeBtn.style.cssText = 'position:absolute;top:1rem;right:1rem;font-size:1.5rem;z-index:10;';
+    closeBtn.onclick = () => { overlay.style.display = 'none'; clone.remove(); };
+    clone.prepend(closeBtn);
+    overlay.style.display = 'flex';
+    overlay.onclick = () => { overlay.style.display = 'none'; clone.remove(); };
+    document.body.appendChild(clone);
+    // Re-render canvas charts in expanded clone if needed
+    setTimeout(() => {
+        clone.querySelectorAll('canvas').forEach(c => {
+            const orig = document.getElementById(c.id.replace('-expanded',''));
+            if (orig && orig._chartInstance) {
+                const newChart = new Chart(c, { type: orig._chartInstance.config.type, data: orig._chartInstance.data, options: { ...orig._chartInstance.options, maintainAspectRatio: false, responsive: true } });
+            }
+        });
+    }, 50);
+};
+
 async function renderAnalytics() {
     const summary = await window.electronAPI.getAnalyticsSummary() || {};
     const bi = await window.electronAPI.getAdvancedAnalytics();
@@ -967,7 +1000,7 @@ async function renderAnalytics() {
                 <div class="card glass p-4 border-l-4" style="border-color: var(--primary);">
                     <small class="text-muted font-bold">${currentLocale.analytics.sales.toUpperCase()}</small>
                     <div class="text-2xl font-bold">${totalSales.toLocaleString()} ${cur}</div>
-                    <div class="text-xs mt-2 ${growthClass}">${growthVal >= 0 ? '↑' : '↓'} ${Math.abs(growthVal)}% vs last month</div>
+                    <div class="text-xs mt-2 ${growthClass}">${growthVal >= 0 ? '↑' : '↓'} ${Math.abs(growthVal)}% ${currentLocale.analytics.vs_last_month || 'vs last month'}</div>
                 </div>
                 <div class="card glass p-4 border-l-4" style="border-color: #10b981;">
                     <small class="text-muted font-bold">${currentLocale.analytics.net_cash.toUpperCase()}</small>
@@ -983,49 +1016,65 @@ async function renderAnalytics() {
                 </div>
             </div>
 
-            <!-- Row 2: Charts -->
+            <!-- Row 2: Charts (click to expand) -->
             <div class="grid grid-cols-2 gap-6 mb-6">
-                <div class="card p-6">
+                <div id="ac-top-selling" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-top-selling')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
                     <h3>📈 ${currentLocale.analytics.top_selling}</h3>
                     <div style="height: 250px;"><canvas id="topProductsChart"></canvas></div>
                 </div>
-                <div class="card p-6">
+                <div id="ac-peak-hours" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-peak-hours')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
                     <h3>🕒 ${currentLocale.analytics.peak_hours}</h3>
                     <div style="height: 250px;"><canvas id="peakHoursChart"></canvas></div>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-6 mb-6">
-                <div class="card p-6">
+                <div id="ac-expenses" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-expenses')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
                     <h3>🥧 ${currentLocale.analytics.expense_breakdown}</h3>
                     <div style="height: 250px;"><canvas id="expenseChart"></canvas></div>
                 </div>
-                <div class="card p-6">
+                <div id="ac-high-margin" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-high-margin')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
                     <h3>💎 ${currentLocale.analytics.high_margin}</h3>
+                    <div style="max-height:300px; overflow-y:auto;">
                     <table class="data-table mt-4">
                         <thead><tr><th>${currentLocale.analytics.product}</th><th>${currentLocale.analytics.margin}</th></tr></thead>
                         <tbody>
                             ${bi.highMargins.map(m => `<tr><td>${m.name}</td><td><span class="status-pill status-ok">${m.margin.toFixed(1)}%</span></td></tr>`).join('')}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
 
             <!-- Row 3: Performance Tables -->
-            <div class="grid grid-cols-2 gap-6">
-                <div class="card overflow-hidden">
+            <div class="grid grid-cols-2 gap-6 mb-6">
+                <div id="ac-cashier" class="card overflow-hidden" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-cashier')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
                     <div class="p-4 border-b" style="background: var(--bg-main);"><h3>👥 ${currentLocale.analytics.cashier_performance}</h3></div>
                     <table class="data-table">
                         <thead><tr><th>${currentLocale.analytics.cashier}</th><th>${currentLocale.analytics.orders}</th><th>${currentLocale.analytics.revenue}</th></tr></thead>
                         <tbody id="cashier-stats-body"></tbody>
                     </table>
                 </div>
-                <div class="card p-6 bg-primary text-white" style="background: var(--primary);">
+                <div id="ac-insight" class="card p-6" style="background: var(--primary); cursor:pointer;" onclick="expandAnalyticsCard('ac-insight')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
                     <h3 style="color: white;">💡 ${currentLocale.analytics.insight_title}</h3>
-                    <p class="mt-4 opacity-90">${currentLocale.analytics.insight_prefix} <strong>${bi.inventoryVal.retail.toLocaleString()} ${cur}</strong> ${currentLocale.analytics.insight_suffix} 
-                    ${growthVal > 0 ? currentLocale.analytics.insight_growing : currentLocale.analytics.insight_optimizing}</p>
+                    <p class="mt-4 opacity-90" style="color:white;">
+                        ${currentLocale.analytics.insight_prefix} <strong>${bi.inventoryVal.retail.toLocaleString()} ${cur}</strong> ${currentLocale.analytics.insight_suffix}
+                        ${growthVal > 0 ? currentLocale.analytics.insight_growing : currentLocale.analytics.insight_optimizing}
+                    </p>
                 </div>
             </div>
+
+            <!-- Row 4: Product Velocity Dashboard -->
+            <div id="ac-velocity" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-velocity')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
+                <h3>🚀 ${currentLocale.analytics.velocity_title || 'Product Velocity'}</h3>
+                <p class="text-muted" style="font-size:0.85rem; margin-bottom:1.5rem;">${currentLocale.analytics.velocity_subtitle || 'Analyzes the last 30 days of sales to classify every product.'}</p>
+                <div id="velocity-content" class="grid grid-cols-3 gap-4">
+                    <div style="text-align:center; padding:2rem; color:var(--text-muted);">Chargement...</div>
+                </div>
+            </div>
+
+            <!-- Overlay backdrop -->
+            <div id="analytics-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9998; backdrop-filter:blur(4px);"></div>
         </div>`;
 
     // Render Cashier Performance
@@ -1034,53 +1083,71 @@ async function renderAnalytics() {
         <tr><td><strong>${c.username}</strong></td><td>${c.transactions}</td><td>${c.revenue.toLocaleString()} ${cur}</td></tr>
     `).join('');
 
-    // --- Chart Implementations ---
+    // Render Product Velocity
+    const vel = await window.electronAPI.getProductVelocity();
+    const loc = currentLocale.analytics;
+    const makeVelTable = (items, emptyMsg) => {
+        if (!items || items.length === 0) return `<p class="text-muted" style="padding:1rem;">${emptyMsg}</p>`;
+        return `<div style="max-height:260px; overflow-y:auto;">
+        <table class="data-table">
+            <thead><tr><th>${loc.product || 'Produit'}</th><th>${loc.units_sold || 'Unités Vendues'}</th><th>${loc.last_sale || 'Dernière Vente'}</th></tr></thead>
+            <tbody>
+                ${items.map(p => {
+                    const lastSale = p.last_sale_date ? new Date(p.last_sale_date).toLocaleDateString(currentSettings.language === 'en' ? 'en-US' : 'fr-FR') : (loc.never || 'Jamais');
+                    return `<tr><td>${p.name}</td><td><strong>${p.units_sold}</strong></td><td>${lastSale}</td></tr>`;
+                }).join('')}
+            </tbody>
+        </table></div>`;
+    };
 
-    // 1. Top Products Chart
+    document.getElementById('velocity-content').innerHTML = `
+        <div style="border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); padding:1rem;">
+            <h4 style="color:#10b981; margin-bottom:0.5rem;">${loc.fast_sellers || '🔥 Fast Sellers'}</h4>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1rem;">${loc.fast_desc || 'Selling at or above average.'}</p>
+            ${makeVelTable(vel.fastSellers, '—')}
+        </div>
+        <div style="border-radius:12px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); padding:1rem;">
+            <h4 style="color:#f59e0b; margin-bottom:0.5rem;">${loc.slow_movers || '🐢 Slow Movers'}</h4>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1rem;">${loc.slow_desc || 'Selling below average.'}</p>
+            ${makeVelTable(vel.slowMovers, '—')}
+        </div>
+        <div style="border-radius:12px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); padding:1rem;">
+            <h4 style="color:#ef4444; margin-bottom:0.5rem;">${loc.dead_products || '💀 Dead Products'}</h4>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1rem;">${loc.dead_desc || 'Zero sales in 30 days.'}</p>
+            ${makeVelTable(vel.deadProducts, '—')}
+        </div>
+    `;
+
+    // --- Chart Implementations ---
     new Chart(document.getElementById('topProductsChart'), {
         type: 'bar',
         data: {
             labels: bi.topProducts.map(p => p.name),
-            datasets: [{
-                label: currentLocale.analytics.revenue + ' (' + (currentSettings.currency || 'XAF') + ')',
-                data: bi.topProducts.map(p => p.revenue),
-                backgroundColor: 'rgba(79, 70, 229, 0.8)',
-                borderRadius: 5
-            }]
+            datasets: [{ label: currentLocale.analytics.revenue + ' (' + cur + ')', data: bi.topProducts.map(p => p.revenue), backgroundColor: 'rgba(79, 70, 229, 0.8)', borderRadius: 5 }]
         },
         options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y' }
     });
 
-    // 2. Peak Hours Chart
     new Chart(document.getElementById('peakHoursChart'), {
         type: 'line',
         data: {
             labels: bi.peakHours.map(h => h.hour + 'h'),
-            datasets: [{
-                label: currentLocale.analytics.transactions,
-                data: bi.peakHours.map(h => h.count),
-                borderColor: '#10b981',
-                tension: 0.4,
-                fill: true,
-                backgroundColor: 'rgba(16, 185, 129, 0.1)'
-            }]
+            datasets: [{ label: currentLocale.analytics.transactions, data: bi.peakHours.map(h => h.count), borderColor: '#10b981', tension: 0.4, fill: true, backgroundColor: 'rgba(16, 185, 129, 0.1)' }]
         },
         options: { responsive: true, maintainAspectRatio: false }
     });
 
-    // 3. Expense Pie Chart
     new Chart(document.getElementById('expenseChart'), {
         type: 'doughnut',
         data: {
             labels: bi.expenseBreakdown.map(e => e.category),
-            datasets: [{
-                data: bi.expenseBreakdown.map(e => e.total),
-                backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6']
-            }]
+            datasets: [{ data: bi.expenseBreakdown.map(e => e.total), backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6'] }]
         },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
     });
 }
+
+
 
 
 function renderSalesChart(data) {
