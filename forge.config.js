@@ -4,6 +4,11 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
+    ignore: [
+      /^\/generator-pkg/,
+      /^\/\.gemini/,
+      /^\/scratch/
+    ]
   },
   rebuildConfig: {},
   makers: [
