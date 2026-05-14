@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Manager</title>
+    <link rel="stylesheet" href="index.css">
+</head>
+
+<body>
+    <!-- Setup Screen (License & Master User) -->
+    <div id="setup-screen" class="screen" style="display: none;">
+        <div class="setup-container card glass animate-fade-in">
+            <div id="setup-step-1">
+                <h1 class="brand">ACTIVATION</h1>
+                <p class="text-muted mb-4">Veuillez activer votre logiciel pour continuer.</p>
+                <div class="input-group">
+                    <label>ID Machine (UUID)</label>
+                    <input type="text" id="machine-id" readonly>
+                </div>
+                <div class="input-group">
+                    <label>Clé de Licence</label>
+                    <input type="text" id="license-key" placeholder="XXXX-XXXX-XXXX-XXXX">
+                </div>
+                <button id="btn-activate" class="btn btn-primary w-full">Activer</button>
+            </div>
+
+            <div id="setup-step-2" style="display: none;">
+                <h1 class="brand">CONFIGURATION</h1>
+                <p class="text-muted mb-4">Créez votre compte Administrateur (Master).</p>
+                <form id="setup-form">
+                    <div class="input-group">
+                        <label>Nom du Magasin</label>
+                        <input type="text" id="setup-store-name" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Nom d'utilisateur</label>
+                        <input type="text" id="setup-username" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Mot de passe</label>
+                        <input type="password" id="setup-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-full">Terminer l'installation</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="screen" style="display: none; align-items: center; justify-content: center;">
+        <div class="login-container card glass animate-fade-in"
+            style="width: 400px; padding: 2.5rem; text-align: center;">
+            <div class="login-header" style="margin-bottom: 2rem;">
+                <h1 class="brand" style="font-size: 2rem;">STORE MANAGER</h1>
+                <p id="login-title" class="text-muted">Accès Sécurisé</p>
+            </div>
+            <form id="login-form">
+                <div class="input-group">
+                    <label id="label-password" for="password" style="display: block; margin-bottom: 1rem;">Code
+                        d'Accès</label>
+                    <input type="password" id="password" required autocomplete="current-password" placeholder="••••"
+                        style="font-size: 2.5rem; text-align: center; letter-spacing: 0.8rem; padding: 1rem; border-radius: 12px; border: 2px solid var(--border); width: 100%;">
+                </div>
+                <button type="submit" id="btn-login" class="btn btn-primary w-full"
+                    style="padding: 1.25rem; font-size: 1.1rem; font-weight: 700; margin-top: 2.5rem; border-radius: 12px; letter-spacing: 1px;">DÉVERROUILLER</button>
+            </form>
+            <div id="login-error" class="error-msg" style="display: none; margin-top: 1rem;"></div>
+        </div>
+    </div>
+
+    <!-- Main App Shell -->
+    <div id="app-shell" class="screen" style="display: none;">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2 class="brand" id="sidebar-store-name">STORE</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-item active" data-view="sales">
+                    <span class="icon"></span>
+                    <span id="nav-sales">Ventes</span>
+                </a>
+                <a href="#" class="nav-item" data-view="inventory">
+                    <span class="icon"></span>
+                    <span id="nav-inventory">Inventaire</span>
+                </a>
+                <a href="#" class="nav-item" data-view="suppliers">
+                    <span class="icon"></span>
+                    <span id="nav-suppliers">Fournisseurs</span>
+                </a>
+                <a href="#" class="nav-item" data-view="reports">
+
+                    <span class="icon"></span>
+                    <span id="nav-reports">Rapports</span>
+                </a>
+                <a href="#" class="nav-item" data-view="analytics">
+
+                    <span class="icon"></span>
+                    <span id="nav-analytics">Analytiques</span>
+                </a>
+                <a href="#" class="nav-item" data-view="expenses">
+                    <span class="icon"></span>
+                    <span id="nav-expenses">Dépenses</span>
+                </a>
+                <a href="#" class="nav-item" data-view="settings">
+
+                    <span class="icon"></span>
+                    <span id="nav-settings">Paramètres</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="btn-logout" class="btn btn-ghost" style="color: blue; opacity: 0.7;">
+                    <span id="nav-logout">Déconnexion</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="content-area">
+            <header class="content-header">
+                <h1 id="view-title">Dashboard</h1>
+                <div class="header-actions">
+                    <div class="notification-wrapper" style="position: relative;">
+                        <button id="btn-notifications" class="btn-icon notif-btn">
+                            🔔 <span id="notif-badge" class="badge-count" style="display: none;">0</span>
+                        </button>
+                        <div id="notif-dropdown" class="card shadow-lg animate-fade-in"
+                            style="display: none; position: absolute; top: 50px; right: 0; width: 320px; z-index: 1000; max-height: 400px; overflow-y: auto; padding: 0;">
+                            <div
+                                style="padding: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card);">
+                                <h3 style="margin: 0; font-size: 1rem;">Notifications</h3>
+                                <button onclick="clearNotifications()" class="btn-ghost"
+                                    style="font-size: 0.8rem; padding: 4px 8px;">Effacer tout</button>
+                            </div>
+                            <div id="notif-list" style="padding: 0.5rem;">
+                                <!-- Alerts go here -->
+                                <p class="text-muted text-center py-4">Aucune alerte</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="user-badge" class="user-badge">
+                        <span id="current-username">Admin</span>
+                        <span id="current-role" class="badge">Master</span>
+                    </div>
+                </div>
+            </header>
+
+            <section id="view-container" class="view-container">
+                <!-- Views will be injected here -->
+            </section>
+        </main>
+    </div>
+
+    <!-- Security Overlay -->
+    <div id="security-overlay" class="overlay" style="display: none;">
+        <div class="overlay-content card glass">
+            <h2>🚨 SECURITÉ</h2>
+            <p id="security-reason">Action suspecte détectée.</p>
+            <p>L'application a été verrouillée.</p>
+        </div>
+    </div>
+
+    <!-- Modal Container -->
+    <div id="modal-container" class="overlay" style="display: none;">
+        <div class="modal card animate-fade-in" id="modal-content">
+            <!-- Modal content injected here -->
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script defer src="renderer.js"></script>
+</body>
+
+</html>
