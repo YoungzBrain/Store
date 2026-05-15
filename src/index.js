@@ -114,46 +114,55 @@ ipcMain.handle('refresh-machine-id', async () => {
 ipcMain.handle('check-app-status', async () => {
   const license = await get('SELECT * FROM license WHERE id = 1');
   const masterUser = await get('SELECT * FROM users WHERE role = "master"');
+  const currentMachineId = machineIdSync();
   
   let daysLeft = null;
   let isExpired = false;
   let statusMessage = "Unlicensed";
-  
-  if (license && license.expiry_date) {
-    const expiry = new Date(license.expiry_date);
-    const now = new Date();
-    const diffMs = expiry - now;
+  let isActivated = false;
 
-    if (diffMs <= 0) {
-      isExpired = true;
-      daysLeft = 0;
-      statusMessage = "Expired";
-    } else {
-      daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-      if (diffMs < 60 * 60 * 1000) { // Less than 1 hour
-        const mins = Math.ceil(diffMs / (1000 * 60));
-        statusMessage = `${mins} mins remaining`;
-      } else if (diffMs < 24 * 60 * 60 * 1000) { // Less than 1 day
-        statusMessage = `Expires today`;
+  if (license && license.uuid === currentMachineId) {
+    isActivated = true;
+    if (license.expiry_date) {
+      const expiry = new Date(license.expiry_date);
+      const now = new Date();
+      const diffMs = expiry - now;
+
+      if (diffMs <= 0) {
+        isExpired = true;
+        isActivated = false;
+        daysLeft = 0;
+        statusMessage = "Expired";
       } else {
-        statusMessage = `${daysLeft} days remaining`;
+        daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        if (diffMs < 60 * 60 * 1000) { // Less than 1 hour
+          const mins = Math.ceil(diffMs / (1000 * 60));
+          statusMessage = `${mins} mins remaining`;
+        } else if (diffMs < 24 * 60 * 60 * 1000) { // Less than 1 day
+          statusMessage = `Expires today`;
+        } else {
+          statusMessage = `${daysLeft} days remaining`;
+        }
       }
     }
+  } else if (license && license.uuid !== currentMachineId) {
+    statusMessage = "Invalid Machine ID";
   }
 
   return {
-    isActivated: !!license && !isExpired,
+    isActivated: isActivated,
     isExpired: isExpired,
     daysLeft: daysLeft,
     statusMessage: statusMessage,
     hasMaster: !!masterUser,
-    machineId: machineIdSync(),
+    machineId: currentMachineId,
     planType: license ? license.plan_type : null,
     maxCashiers: license ? license.max_cashiers : 'UNL',
     expiryDate: license ? license.expiry_date : null,
     resetNonce: license ? license.reset_nonce : 0
   };
 });
+
 
 
 const SECRET = "YOUNGZ-BRAIN-STORE-2024";

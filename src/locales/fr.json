@@ -132,9 +132,12 @@
         "insight_optimizing": "Envisagez de revoir vos dépenses pour optimiser votre trésorerie.",
         "velocity_title": "Vélocité des Produits",
         "velocity_subtitle": "Analyse les ventes des 30 derniers jours pour classer chaque produit.",
-        "fast_sellers": "🔥 Ventes Rapides",
-        "slow_movers": "🐢 Ventes Lentes",
-        "dead_products": "💀 Produits Morts",
+        "fast_sellers": "Ventes Rapides",
+
+        "slow_movers": "Ventes Lentes",
+
+        "dead_products": "Produits Morts",
+
         "fast_desc": "Se vend en moyenne ou plus — maintenez le stock !",
         "slow_desc": "Se vend peu — envisagez des promotions.",
         "dead_desc": "Aucune vente en 30 jours — à revoir ou liquider.",
@@ -186,7 +189,8 @@
     },
     "notifications": {
         "no_alerts": "Aucune alerte",
-        "click_to_order": "Cliquez pour commander ↗",
+        "click_to_order": "Cliquez pour commander",
+
         "supplier": "Fournisseur"
     },
     "common": {

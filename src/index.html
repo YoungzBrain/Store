@@ -19,7 +19,8 @@
                     <label>ID Machine (UUID)</label>
                     <div style="display: flex; gap: 8px;">
                         <input type="text" id="setup-uuid" readonly style="flex: 1;">
-                        <button onclick="forceRefreshUUID()" class="btn btn-outline" style="padding: 8px;" title="Générer un ID">🔄</button>
+                        <button onclick="forceRefreshUUID()" class="btn btn-outline" style="padding: 8px;" title="Générer un ID">Refresh</button>
+
                     </div>
                 </div>
 
@@ -57,7 +58,8 @@
         <div class="login-container card glass animate-fade-in"
             style="width: 400px; padding: 2.5rem; text-align: center;">
             <div class="login-header" style="margin-bottom: 2rem;">
-                <h1 class="brand" style="font-size: 2rem;">STORE MANAGER</h1>
+                <h1 class="brand" id="login-store-name" style="font-size: 2rem;">DIYEN'S</h1>
+
                 <p id="login-title" class="text-muted">Accès Sécurisé</p>
             </div>
             <form id="login-form">
@@ -82,7 +84,8 @@
     <div id="app-shell" class="screen" style="display: none;">
         <aside class="sidebar">
             <div class="sidebar-header">
-                <h2 class="brand" id="sidebar-store-name">STORE</h2>
+                <h2 class="brand" id="sidebar-store-name">DIYEN'S</h2>
+
             </div>
             <nav class="sidebar-nav">
                 <a href="#" class="nav-item active" data-view="sales">
@@ -162,7 +165,8 @@
     <!-- Security Overlay -->
     <div id="security-overlay" class="overlay" style="display: none;">
         <div class="overlay-content card glass">
-            <h2>🚨 SECURITÉ</h2>
+            <h2>SECURITÉ</h2>
+
             <p id="security-reason">Action suspecte détectée.</p>
             <p>L'application a été verrouillée.</p>
         </div>

@@ -62,13 +62,15 @@ async function init() {
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 12px;">
                                     <a href="https://wa.me/237655520270" target="_blank" style="text-decoration: none; display: flex; align-items: center; gap: 12px;">
-                                        <div style="width: 32px; height: 32px; background: #25d366; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem;">💬</div>
+                                        <div style="width: 32px; height: 32px; background: #25d366; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem;"></div>
+
                                         <span style="color: var(--text-main); font-weight: 600;">WhatsApp Support</span>
                                     </a>
                                 </div>
                             </div>
                             <div class="mt-4 pt-3" style="border-top: 1px dashed var(--border); font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">
-                                ✉️ storemanagersupport@gmail.com
+                                storemanagersupport@gmail.com
+
                             </div>
                         </div>
                     `;
@@ -98,12 +100,13 @@ async function init() {
             setupEventListeners();
             checkMonthlyReport();
             setupBackupReminder();
-            setupIdleLogout();
             startLicenseChecker();
             isInitialized = true;
         }
+        refreshShellUI();
     } catch (e) { console.error("Init Failure:", e); showScreen('login-screen'); }
 }
+
 
 let licenseCheckInterval = null;
 function startLicenseChecker() {
@@ -120,7 +123,8 @@ function updateLicenseDisplay(status) {
     const msg = document.getElementById('setup-message');
     if (msg) {
         if (status.isExpired) {
-            msg.innerHTML = `<div class="alert alert-error"><h3>⚠️ Licence Expirée</h3><p>Votre accès a expiré le <b>${status.expiryDate || ''}</b>. Veuillez contacter le support pour renouveler.</p></div>`;
+            msg.innerHTML = `<div class="alert alert-error"><h3>Licence Expirée</h3><p>Votre accès a expiré le <b>${status.expiryDate || ''}</b>. Veuillez contacter le support pour renouveler.</p></div>`;
+
         } else {
             msg.innerHTML = '';
         }
@@ -168,7 +172,14 @@ function setupBackupReminder() {
 
 
 function refreshShellUI() {
-    if (!currentLocale.nav) return;
+    const sideName = document.getElementById('sidebar-store-name');
+    const loginName = document.getElementById('login-store-name');
+    const storeTitle = currentSettings.name || "DIYEN'S";
+    if (sideName) sideName.textContent = storeTitle;
+    if (loginName) loginName.textContent = storeTitle;
+
+    if (!currentLocale || !currentLocale.nav) return;
+
 
     // Sidebar
     const navItems = {
@@ -191,7 +202,8 @@ function refreshShellUI() {
 
     // Header & Logout
     const btnLogout = document.getElementById('btn-logout');
-    if (btnLogout) btnLogout.innerHTML = `<span>🚪</span> ${currentLocale.nav.logout}`;
+    if (btnLogout) btnLogout.innerHTML = `<span></span> ${currentLocale.nav.logout}`;
+
 
     const shopLabel = document.querySelector('label[for="set-name"]');
     if (shopLabel) shopLabel.textContent = currentLocale.settings.shop_name;
@@ -210,7 +222,8 @@ function showScreen(id) {
             support.className = 'support-card mt-6 pt-4';
             support.style = 'border-top: 1px dashed var(--border); text-align: center;';
             support.innerHTML = `
-                <p class="text-muted mb-4" style="font-size: 0.85rem; font-weight: 700; letter-spacing: 1px;">🆘 CONTACT SUPPORT</p>
+                <p class="text-muted mb-4" style="font-size: 0.85rem; font-weight: 700; letter-spacing: 1px;">CONTACT SUPPORT</p>
+
                 <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 15px; background: var(--bg-main); padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border); width: 100%; max-width: 280px;">
                         <div style="min-width: 32px; height: 32px; background: #ff7900; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: white; font-size: 0.5rem;">ORANGE</div>
@@ -221,9 +234,11 @@ function showScreen(id) {
                         <a href="tel:+237650566676" style="text-decoration: none; color: var(--text-main); font-weight: 600; font-family: 'Outfit'; font-size: 0.95rem;">+237 650 566 676</a>
                     </div>
                     <div style="display: flex; justify-content: center; gap: 20px; margin-top: 8px;">
-                        <a href="https://wa.me/237655520270" target="_blank" title="WhatsApp" style="background: #25d366; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);">💬</a>
+                        <a href="https://wa.me/237655520270" target="_blank" title="WhatsApp" style="background: #25d366; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);"></a>
+
                         <a href="https://www.facebook.com/profile.php?id=61589430943584" target="_blank" title="Facebook" style="background: #1877f2; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: bold; font-family: sans-serif; box-shadow: 0 4px 10px rgba(24, 119, 242, 0.3);">f</a>
-                        <a href="mailto:storemanagersupport@gmail.com" title="Email" style="background: var(--bg-sidebar); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);">✉️</a>
+                        <a href="mailto:storemanagersupport@gmail.com" title="Email" style="background: var(--bg-sidebar); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);"></a>
+
                     </div>
                 </div>
                 <div class="mt-4 text-muted" style="font-size: 0.75rem; font-weight: 500;">storemanagersupport@gmail.com</div>
@@ -303,7 +318,8 @@ async function switchView(viewId) {
 // --- Sales Module ---
 async function renderSales() {
     document.getElementById('view-container').innerHTML = `
-        <div class="sales-tabs"><button class="sales-tab-btn active" id="tab-pos">🛒 ${currentLocale.sales.title}</button><button class="sales-tab-btn" id="tab-history">📜 ${currentLocale.sales.history}</button></div>
+        <div class="sales-tabs"><button class="sales-tab-btn active" id="tab-pos">${currentLocale.sales.title}</button><button class="sales-tab-btn" id="tab-history">${currentLocale.sales.history}</button></div>
+
         <div id="sales-content" class="mt-4"></div>`;
     document.getElementById('tab-pos').onclick = async () => { await renderPOS(); document.getElementById('tab-pos').classList.add('active'); document.getElementById('tab-history').classList.remove('active'); };
     document.getElementById('tab-history').onclick = async () => { await renderSalesHistory(); document.getElementById('tab-history').classList.add('active'); document.getElementById('tab-pos').classList.remove('active'); };
@@ -317,7 +333,8 @@ async function renderPOS() {
     content.innerHTML = `
         <div class="sales-layout animate-fade-in">
             <div class="products-section card">
-                <div class="header-tools mb-4"><input type="text" id="pos-search" placeholder="🔍 ${currentLocale.sales.search}" class="search-input" oninput="filterPOS(this.value)"></div>
+                <div class="header-tools mb-4"><input type="text" id="pos-search" placeholder="${currentLocale.sales.search}" class="search-input" oninput="filterPOS(this.value)"></div>
+
                 <div class="products-grid" id="pos-grid"></div>
             </div>
             <div class="cart-section card">
@@ -366,7 +383,8 @@ window.addToCart = (p, n = 1) => {
     const existing = cart.find(i => i.id === p.id);
     const currentQty = existing ? existing.qty : 0;
     if (currentQty + n > p.quantity) {
-        alert(`❌ ${currentLocale.sales.low_stock_error}: ${p.quantity}`);
+        alert(`${currentLocale.sales.low_stock_error}: ${p.quantity}`);
+
         return;
     }
     if (existing) existing.qty += n;
@@ -453,7 +471,8 @@ async function generateAndSaveReceipt(id, preData = null) {
         const data = preData || await window.electronAPI.getSaleDetails(id);
         if (!data || !data.sale) {
             console.error("Sale data load failure for ID:", id, "Data:", data);
-            alert("❌ Error: Cannot load sale data #" + id);
+            alert("Error: Cannot load sale data #" + id);
+
             return null;
         }
         const jspdfObj = window.jspdf;
@@ -577,8 +596,10 @@ async function renderSettings() {
         <div class="settings-view animate-fade-in">
             <div class="card p-0 overflow-hidden">
                 <div class="flex border-b" style="background: var(--bg-main); border-bottom: 1px solid var(--border);">
-                    <button class="p-4 px-8 border-b-2 font-bold" id="set-tab-gen" style="border-bottom: 3px solid var(--primary); color: var(--primary);">🏢 ${currentLocale.settings.shop}</button>
-                    ${isMaster ? `<button class="p-4 px-8 font-bold" id="set-tab-users">👥 ${currentLocale.settings.team}</button>` : ''}
+                    <button class="p-4 px-8 border-b-2 font-bold" id="set-tab-gen" style="border-bottom: 3px solid var(--primary); color: var(--primary);">${currentLocale.settings.shop}</button>
+
+                    ${isMaster ? `<button class="p-4 px-8 font-bold" id="set-tab-users">${currentLocale.settings.team}</button>` : ''}
+
                 </div>
                 
                 <div id="settings-panel" class="p-8">
@@ -647,7 +668,8 @@ async function renderSettingsTab(tab) {
                 
                 <!-- Group 1: Identity -->
                 <div class="card" style="padding: 1.5rem;">
-                    <h3 class="mb-4" style="color: var(--primary);">🏢 ${currentLocale.settings.shop}</h3>
+                    <h3 class="mb-4" style="color: var(--primary);">${currentLocale.settings.shop}</h3>
+
                     <div class="input-group">
                         <label>${currentLocale.settings.shop_name}</label>
                         <input type="text" id="set-name" value="${currentSettings.name}" ${!isMaster ? 'disabled' : ''} style="padding: 1rem;">
@@ -663,8 +685,10 @@ async function renderSettingsTab(tab) {
                         <div class="input-group">
                             <label>${currentLocale.settings.theme}</label>
                             <select id="set-theme" class="w-full p-3" style="border-radius: 8px; border: 1px solid var(--border);">
-                                <option value="light" ${currentSettings.theme === 'light' ? 'selected' : ''}>☀️ Light</option>
-                                <option value="dark" ${currentSettings.theme === 'dark' ? 'selected' : ''}>🌙 Dark</option>
+                                <option value="light" ${currentSettings.theme === 'light' ? 'selected' : ''}>Light</option>
+
+                                <option value="dark" ${currentSettings.theme === 'dark' ? 'selected' : ''}>Dark</option>
+
                             </select>
                         </div>
                     </div>
@@ -672,7 +696,8 @@ async function renderSettingsTab(tab) {
 
                 <!-- Group 2: Regional & Security -->
                 <div class="card" style="padding: 1.5rem;">
-                    <h3 class="mb-4" style="color: var(--primary);">🌐 ${currentLocale.settings.regional_security || 'Regional & Security'}</h3>
+                    <h3 class="mb-4" style="color: var(--primary);">${currentLocale.settings.regional_security || 'Regional & Security'}</h3>
+
                     <div class="grid grid-cols-2 gap-4">
                         <div class="input-group">
                             <label>${currentLocale.settings.currency || 'Currency'}</label>
@@ -689,7 +714,8 @@ async function renderSettingsTab(tab) {
 
                 <!-- Group 3: Data Management -->
                 <div class="card" style="padding: 1.5rem;">
-                    <h3 class="mb-4" style="color: var(--primary);">💾 ${currentLocale.settings.data_management || 'Data Management'}</h3>
+                    <h3 class="mb-4" style="color: var(--primary);">${currentLocale.settings.data_management || 'Data Management'}</h3>
+
                     <div class="flex items-center justify-between gap-4 p-4" style="background: var(--bg-main); border-radius: 12px; border: 1px solid var(--border);">
                         <div>
                             <h4 style="margin:0;">${currentLocale.settings.backup}</h4>
@@ -700,7 +726,8 @@ async function renderSettingsTab(tab) {
 
                     ${isMaster ? `
                     <div class="mt-6 pt-6 border-t" style="border-top: 1px solid var(--border);">
-                        <h4 class="mb-3">🔑 ${currentLocale.settings.license_info || 'License Information'}</h4>
+                        <h4 class="mb-3">${currentLocale.settings.license_info || 'License Information'}</h4>
+
                         <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg-main); border-radius: 10px; border: 1px solid var(--border); width: fit-content;">
                             <div style="font-weight: 700; color: var(--primary); font-size: 0.9rem; letter-spacing: 0.5px;">
                                 ${(status.planType || 'Standard').toUpperCase()} ${currentLocale.settings.plan || 'PLAN'}
@@ -767,7 +794,8 @@ async function renderSettingsTab(tab) {
                                     <td><span class="status-pill ${u.role === 'master' ? 'status-ok' : 'status-low'}">${u.role.toUpperCase()}</span></td>
                                     <td><code style="background: var(--bg-main); padding: 4px 8px; border-radius: 4px;">****</code></td>
                                     <td>
-                                        <button onclick="showChangePasswordModal(${u.id}, '${u.username}')" class="btn-icon" style="color: var(--primary); margin-right: 8px;">🔑</button>
+                                        <button onclick="showChangePasswordModal(${u.id}, '${u.username}')" class="btn-icon" style="color: var(--primary); margin-right: 8px;">Edit</button>
+
                                         ${u.role !== 'master' ? `<button onclick="deleteUser(${u.id})" class="btn-icon" style="color: #ef4444;">DELETE</button>` : '—'}
                                     </td>
                                 </tr>
@@ -945,43 +973,83 @@ window.triggerBackup = async () => {
 };
 
 
-// --- Analytics Card Expand/Collapse ---
 window.expandAnalyticsCard = (cardId) => {
     const card = document.getElementById(cardId);
     if (!card) return;
     const overlay = document.getElementById('analytics-overlay');
     const clone = card.cloneNode(true);
     clone.id = cardId + '-expanded';
+    
+    const styles = window.getComputedStyle(card);
+    const bg = styles.backgroundColor;
+    const color = styles.color;
+
+    clone.querySelectorAll('*').forEach(el => {
+        if (el.style.maxHeight) el.style.maxHeight = 'none';
+        if (el.style.overflowY) el.style.overflowY = 'visible';
+    });
+
     clone.style.cssText = `
-        position:fixed; inset:0; z-index:9999; margin:2rem; border-radius:16px;
-        background:var(--bg-card); box-shadow:0 25px 80px rgba(0,0,0,0.5);
-        overflow:auto; padding:2rem; cursor:default;
+        position:fixed; inset:0; z-index:9999; margin:2rem; border-radius:24px;
+        background:${bg}; color:${color};
+        box-shadow:0 25px 80px rgba(0,0,0,0.6);
+        overflow:auto; padding:4rem; cursor:default;
+        display:flex; flex-direction:column;
     `;
+    
     clone.onclick = null;
     const closeBtn = document.createElement('button');
     closeBtn.innerHTML = '✕';
     closeBtn.className = 'close-btn';
-    closeBtn.style.cssText = 'position:absolute;top:1rem;right:1rem;font-size:1.5rem;z-index:10;';
+    closeBtn.style.cssText = `position:absolute;top:2rem;right:2rem;font-size:2.5rem;z-index:10;opacity:0.7;cursor:pointer;background:none;border:none;color:${color === 'rgb(255, 255, 255)' ? 'white' : 'inherit'};`;
     closeBtn.onclick = () => { overlay.style.display = 'none'; clone.remove(); };
     clone.prepend(closeBtn);
+    
     overlay.style.display = 'flex';
     overlay.onclick = () => { overlay.style.display = 'none'; clone.remove(); };
     document.body.appendChild(clone);
-    // Re-render canvas charts in expanded clone if needed
+    
     setTimeout(() => {
-        clone.querySelectorAll('canvas').forEach(c => {
-            const orig = document.getElementById(c.id.replace('-expanded',''));
-            if (orig && orig._chartInstance) {
-                const newChart = new Chart(c, { type: orig._chartInstance.config.type, data: orig._chartInstance.data, options: { ...orig._chartInstance.options, maintainAspectRatio: false, responsive: true } });
+        const canvases = clone.querySelectorAll('canvas');
+        canvases.forEach(canvas => {
+            const type = canvas.id.includes('top') ? 'bar' : (canvas.id.includes('peak') ? 'line' : 'doughnut');
+            const cur = currentSettings.currency || 'XAF';
+            let chartData = null;
+            let options = { responsive: true, maintainAspectRatio: false };
+
+            if (type === 'bar') {
+                chartData = {
+                    labels: lastBiData.topProducts.map(p => p.name),
+                    datasets: [{ label: currentLocale.analytics.revenue + ' (' + cur + ')', data: lastBiData.topProducts.map(p => p.revenue), backgroundColor: 'rgba(79, 70, 229, 0.8)', borderRadius: 5 }]
+                };
+                options.indexAxis = 'y';
+            } else if (type === 'line') {
+                chartData = {
+                    labels: lastBiData.peakHours.map(h => h.hour + 'h'),
+                    datasets: [{ label: currentLocale.analytics.transactions, data: lastBiData.peakHours.map(h => h.count), borderColor: '#10b981', tension: 0.4, fill: true, backgroundColor: 'rgba(16, 185, 129, 0.1)' }]
+                };
+            } else {
+                chartData = {
+                    labels: lastBiData.expenseBreakdown.map(e => e.category),
+                    datasets: [{ data: lastBiData.expenseBreakdown.map(e => e.total), backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6'] }]
+                };
+                options.plugins = { legend: { position: 'right', labels: { color: color } } };
             }
+            new Chart(canvas, { type, data: chartData, options });
         });
-    }, 50);
+    }, 250);
 };
 
+let lastBiData = null;
 async function renderAnalytics() {
     const summary = await window.electronAPI.getAnalyticsSummary() || {};
     const bi = await window.electronAPI.getAdvancedAnalytics();
     if (!bi) return;
+    lastBiData = bi;
+
+    if (!currentLocale.analytics) {
+        currentLocale.analytics = { sales: 'Ventes', net_cash: 'Cash Net', stock_value: 'Valeur Stock', expenses: 'Dépenses', top_selling: 'Top Ventes', peak_hours: 'Heures d\'Affluence', high_margin: 'Marge Élevée', cashier_performance: 'Performance Caissiers', insight_title: 'Aperçu', velocity_title: 'Vélocité' };
+    }
 
     const totalSales = summary.totalSales || 0;
     const totalExpenses = summary.totalExpenses || 0;
@@ -1019,29 +1087,33 @@ async function renderAnalytics() {
             <!-- Row 2: Charts (click to expand) -->
             <div class="grid grid-cols-2 gap-6 mb-6">
                 <div id="ac-top-selling" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-top-selling')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                    <h3>📈 ${currentLocale.analytics.top_selling}</h3>
+                    <h3>${currentLocale.analytics.top_selling}</h3>
+
                     <div style="height: 250px;"><canvas id="topProductsChart"></canvas></div>
                 </div>
                 <div id="ac-peak-hours" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-peak-hours')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                    <h3>🕒 ${currentLocale.analytics.peak_hours}</h3>
+                    <h3>${currentLocale.analytics.peak_hours}</h3>
+
                     <div style="height: 250px;"><canvas id="peakHoursChart"></canvas></div>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-6 mb-6">
                 <div id="ac-expenses" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-expenses')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                    <h3>🥧 ${currentLocale.analytics.expense_breakdown}</h3>
+                    <h3>${currentLocale.analytics.expense_breakdown}</h3>
+
                     <div style="height: 250px;"><canvas id="expenseChart"></canvas></div>
                 </div>
                 <div id="ac-high-margin" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-high-margin')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                    <h3>💎 ${currentLocale.analytics.high_margin}</h3>
-                    <div style="max-height:300px; overflow-y:auto;">
-                    <table class="data-table mt-4">
-                        <thead><tr><th>${currentLocale.analytics.product}</th><th>${currentLocale.analytics.margin}</th></tr></thead>
-                        <tbody>
-                            ${bi.highMargins.map(m => `<tr><td>${m.name}</td><td><span class="status-pill status-ok">${m.margin.toFixed(1)}%</span></td></tr>`).join('')}
-                        </tbody>
-                    </table>
+                    <h3>${currentLocale.analytics.high_margin}</h3>
+
+                    <div style="max-height:280px; overflow-y:auto;">
+                        <table class="data-table mt-4">
+                            <thead><tr><th>${currentLocale.analytics.product}</th><th>${currentLocale.analytics.margin}</th></tr></thead>
+                            <tbody>
+                                ${bi.highMargins.map(m => `<tr><td>${m.name}</td><td><span class="status-pill status-ok">${m.margin.toFixed(1)}%</span></td></tr>`).join('')}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -1049,32 +1121,35 @@ async function renderAnalytics() {
             <!-- Row 3: Performance Tables -->
             <div class="grid grid-cols-2 gap-6 mb-6">
                 <div id="ac-cashier" class="card overflow-hidden" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-cashier')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                    <div class="p-4 border-b" style="background: var(--bg-main);"><h3>👥 ${currentLocale.analytics.cashier_performance}</h3></div>
+                    <div class="p-4 border-b" style="background: var(--bg-main);"><h3>${currentLocale.analytics.cashier_performance}</h3></div>
+
                     <table class="data-table">
                         <thead><tr><th>${currentLocale.analytics.cashier}</th><th>${currentLocale.analytics.orders}</th><th>${currentLocale.analytics.revenue}</th></tr></thead>
                         <tbody id="cashier-stats-body"></tbody>
                     </table>
                 </div>
-                <div id="ac-insight" class="card p-6" style="background: var(--primary); cursor:pointer;" onclick="expandAnalyticsCard('ac-insight')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                    <h3 style="color: white;">💡 ${currentLocale.analytics.insight_title}</h3>
-                    <p class="mt-4 opacity-90" style="color:white;">
-                        ${currentLocale.analytics.insight_prefix} <strong>${bi.inventoryVal.retail.toLocaleString()} ${cur}</strong> ${currentLocale.analytics.insight_suffix}
-                        ${growthVal > 0 ? currentLocale.analytics.insight_growing : currentLocale.analytics.insight_optimizing}
-                    </p>
+                <div id="ac-velocity" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-velocity')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
+                    <h3>${currentLocale.analytics.velocity_title || 'Product Velocity'}</h3>
+
+                    <div id="velocity-content" class="grid grid-cols-1 gap-4 mt-4" style="max-height:280px; overflow-y:auto;">
+                        <!-- Content will be injected below -->
+                        <div class="text-center py-8 text-muted">Chargement...</div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Row 4: Product Velocity Dashboard -->
-            <div id="ac-velocity" class="card p-6" style="cursor:pointer;" onclick="expandAnalyticsCard('ac-velocity')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
-                <h3>🚀 ${currentLocale.analytics.velocity_title || 'Product Velocity'}</h3>
-                <p class="text-muted" style="font-size:0.85rem; margin-bottom:1.5rem;">${currentLocale.analytics.velocity_subtitle || 'Analyzes the last 30 days of sales to classify every product.'}</p>
-                <div id="velocity-content" class="grid grid-cols-3 gap-4">
-                    <div style="text-align:center; padding:2rem; color:var(--text-muted);">Chargement...</div>
-                </div>
+            <!-- Row 4: Insight -->
+            <div id="ac-insight" class="card p-6" style="background: var(--primary); cursor:pointer;" onclick="expandAnalyticsCard('ac-insight')" title="${currentLocale.analytics.click_expand || 'Click to expand'}">
+                <h3 style="color: white;">${currentLocale.analytics.insight_title}</h3>
+
+                <p class="mt-4 opacity-90" style="color:white;">
+                    ${currentLocale.analytics.insight_prefix} <strong>${bi.inventoryVal.retail.toLocaleString()} ${cur}</strong> ${currentLocale.analytics.insight_suffix}
+                    ${growthVal > 0 ? currentLocale.analytics.insight_growing : currentLocale.analytics.insight_optimizing}
+                </p>
             </div>
 
             <!-- Overlay backdrop -->
-            <div id="analytics-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9998; backdrop-filter:blur(4px);"></div>
+            <div id="analytics-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9998; backdrop-filter:blur(8px);"></div>
         </div>`;
 
     // Render Cashier Performance
@@ -1100,52 +1175,73 @@ async function renderAnalytics() {
         </table></div>`;
     };
 
-    document.getElementById('velocity-content').innerHTML = `
+    const velocityHtml = `
         <div style="border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); padding:1rem;">
-            <h4 style="color:#10b981; margin-bottom:0.5rem;">${loc.fast_sellers || '🔥 Fast Sellers'}</h4>
+            <h4 style="color:#10b981; margin-bottom:0.5rem;">${loc.fast_sellers || 'Fast Sellers'}</h4>
+
             <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1rem;">${loc.fast_desc || 'Selling at or above average.'}</p>
             ${makeVelTable(vel.fastSellers, '—')}
         </div>
         <div style="border-radius:12px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); padding:1rem;">
-            <h4 style="color:#f59e0b; margin-bottom:0.5rem;">${loc.slow_movers || '🐢 Slow Movers'}</h4>
+            <h4 style="color:#f59e0b; margin-bottom:0.5rem;">${loc.slow_movers || 'Slow Movers'}</h4>
+
             <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1rem;">${loc.slow_desc || 'Selling below average.'}</p>
             ${makeVelTable(vel.slowMovers, '—')}
         </div>
         <div style="border-radius:12px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); padding:1rem;">
-            <h4 style="color:#ef4444; margin-bottom:0.5rem;">${loc.dead_products || '💀 Dead Products'}</h4>
+            <h4 style="color:#ef4444; margin-bottom:0.5rem;">${loc.dead_products || 'Dead Products'}</h4>
+
             <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1rem;">${loc.dead_desc || 'Zero sales in 30 days.'}</p>
             ${makeVelTable(vel.deadProducts, '—')}
         </div>
     `;
 
+    const mainVelContent = document.getElementById('velocity-content');
+    if (mainVelContent) {
+        mainVelContent.innerHTML = velocityHtml;
+    }
+
     // --- Chart Implementations ---
-    new Chart(document.getElementById('topProductsChart'), {
-        type: 'bar',
-        data: {
-            labels: bi.topProducts.map(p => p.name),
-            datasets: [{ label: currentLocale.analytics.revenue + ' (' + cur + ')', data: bi.topProducts.map(p => p.revenue), backgroundColor: 'rgba(79, 70, 229, 0.8)', borderRadius: 5 }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y' }
-    });
+    const topCtx = document.getElementById('topProductsChart');
+    if (topCtx && bi.topProducts?.length) {
+        if (topCtx._chart) topCtx._chart.destroy();
+        topCtx._chart = new Chart(topCtx, {
+            type: 'bar',
+            data: {
+                labels: bi.topProducts.map(p => p.name),
+                datasets: [{ label: currentLocale.analytics.revenue + ' (' + cur + ')', data: bi.topProducts.map(p => p.revenue), backgroundColor: 'rgba(79, 70, 229, 0.8)', borderRadius: 5 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y' }
+        });
+    }
 
-    new Chart(document.getElementById('peakHoursChart'), {
-        type: 'line',
-        data: {
-            labels: bi.peakHours.map(h => h.hour + 'h'),
-            datasets: [{ label: currentLocale.analytics.transactions, data: bi.peakHours.map(h => h.count), borderColor: '#10b981', tension: 0.4, fill: true, backgroundColor: 'rgba(16, 185, 129, 0.1)' }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
-    });
+    const peakCtx = document.getElementById('peakHoursChart');
+    if (peakCtx && bi.peakHours?.length) {
+        if (peakCtx._chart) peakCtx._chart.destroy();
+        peakCtx._chart = new Chart(peakCtx, {
+            type: 'line',
+            data: {
+                labels: bi.peakHours.map(h => h.hour + 'h'),
+                datasets: [{ label: currentLocale.analytics.transactions, data: bi.peakHours.map(h => h.count), borderColor: '#10b981', tension: 0.4, fill: true, backgroundColor: 'rgba(16, 185, 129, 0.1)' }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
 
-    new Chart(document.getElementById('expenseChart'), {
-        type: 'doughnut',
-        data: {
-            labels: bi.expenseBreakdown.map(e => e.category),
-            datasets: [{ data: bi.expenseBreakdown.map(e => e.total), backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6'] }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
-    });
+    const expCtx = document.getElementById('expenseChart');
+    if (expCtx && bi.expenseBreakdown?.length) {
+        if (expCtx._chart) expCtx._chart.destroy();
+        expCtx._chart = new Chart(expCtx, {
+            type: 'doughnut',
+            data: {
+                labels: bi.expenseBreakdown.map(e => e.category),
+                datasets: [{ data: bi.expenseBreakdown.map(e => e.total), backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6'] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+        });
+    }
 }
+
 
 
 
@@ -1430,23 +1526,27 @@ function renderReports() {
         <div class="reports-view animate-fade-in">
             <div class="grid grid-cols-3 gap-6">
                 <div class="card p-6 text-center hover-scale" style="cursor: pointer;" onclick="showReportOptions('daily')">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">📅</div>
+                    <div style="font-size: 3rem; margin-bottom: 1rem;"></div>
+
                     <h3>${currentLocale.reports.daily}</h3>
                     <p class="text-muted">${currentLocale.reports.daily} summary.</p>
                 </div>
                 <div class="card p-6 text-center hover-scale" style="cursor: pointer;" onclick="showReportOptions('stock')">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">📦</div>
+                    <div style="font-size: 3rem; margin-bottom: 1rem;"></div>
+
                     <h3>${currentLocale.reports.stock}</h3>
                     <p class="text-muted">${currentLocale.reports.stock} status.</p>
                 </div>
                 <div class="card p-6 text-center hover-scale" style="cursor: pointer;" onclick="showReportOptions('expenses')">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">💸</div>
+                    <div style="font-size: 3rem; margin-bottom: 1rem;"></div>
+
                     <h3>${currentLocale.reports.expenses}</h3>
                     <p class="text-muted">${currentLocale.reports.expenses} summary.</p>
                 </div>
                 <div class="card p-6 text-center hover-scale" style="cursor: pointer; grid-column: span 3;" onclick="showReportOptions('monthly')">
 
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">📈</div>
+                    <div style="font-size: 3rem; margin-bottom: 1rem;"></div>
+
                     <h3>${currentLocale.reports.monthly}</h3>
                     <p class="text-muted">${currentLocale.reports.monthly} analysis.</p>
                 </div>
@@ -1690,7 +1790,8 @@ async function checkMonthlyReport() {
         setTimeout(() => {
             addNotification({
                 id: 'monthly-report-alert',
-                title: "📈 Bilan Mensuel Prêt",
+                title: "Bilan Mensuel Prêt",
+
                 message: "Il est temps de générer votre rapport des 30 derniers jours.",
                 supplierName: "Système BI",
                 supplierId: null

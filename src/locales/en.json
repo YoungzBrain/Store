@@ -137,9 +137,12 @@
         "insight_optimizing": "Consider reviewing your expense breakdown to optimize net cash.",
         "velocity_title": "Product Velocity",
         "velocity_subtitle": "Analyzes sales data from the last 30 days to classify every product.",
-        "fast_sellers": "🔥 Fast Sellers",
-        "slow_movers": "🐢 Slow Movers",
-        "dead_products": "💀 Dead Products",
+        "fast_sellers": "Fast Sellers",
+
+        "slow_movers": "Slow Movers",
+
+        "dead_products": "Dead Products",
+
         "fast_desc": "Selling at or above average — keep stock high!",
         "slow_desc": "Selling below average — consider promotions.",
         "dead_desc": "Zero sales in 30 days — review or liquidate.",
@@ -191,7 +194,8 @@
     },
     "notifications": {
         "no_alerts": "No alerts",
-        "click_to_order": "Click to order ↗",
+        "click_to_order": "Click to order",
+
         "supplier": "Supplier",
         "stock_low_title": "Low Stock: {name}",
         "stock_low_msg": "Only {qty} units remaining.",
