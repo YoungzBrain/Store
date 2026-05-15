@@ -315,7 +315,7 @@ ipcMain.handle('reset-master-password', async (event, { key, uuid, newPassword }
 
 ipcMain.handle('setup-app', async (event, { storeName, username, password }) => {
   try {
-    await run('UPDATE store_settings SET name = ? WHERE id = 1', [storeName]);
+    await run('UPDATE store_settings SET name = ?, last_monthly_report = ? WHERE id = 1', [storeName, Date.now().toString()]);
     const hashed = hashPassword(password);
     await run('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)', [username, hashed, 'master']);
     return { success: true };

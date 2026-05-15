@@ -5,9 +5,10 @@ module.exports = {
   packagerConfig: {
     asar: true,
     ignore: [
-      /^\/generator-pkg/,
-      /^\/\.gemini/,
-      /^\/scratch/
+      /generator-pkg/,
+      /\.gemini/,
+      /scratch/,
+      /\.git/
     ]
   },
   rebuildConfig: {},

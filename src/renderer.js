@@ -1782,18 +1782,24 @@ window.generateMonthlyReport = async () => {
 };
 
 async function checkMonthlyReport() {
-    const lastReportDate = currentSettings.last_monthly_report || 0;
-    const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000;
+    let lastReportDate = parseInt(currentSettings.last_monthly_report) || 0;
     const now = Date.now();
 
+    if (lastReportDate === 0) {
+        // First run ever: set last report date to now so they get notified in 30 days
+        await window.electronAPI.saveSetting('last_monthly_report', now.toString());
+        currentSettings.last_monthly_report = now.toString();
+        return;
+    }
+
+    const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000;
     if (now - lastReportDate >= thirtyDaysInMs) {
         setTimeout(() => {
             addNotification({
                 id: 'monthly-report-alert',
-                title: "Bilan Mensuel Prêt",
-
-                message: "Il est temps de générer votre rapport des 30 derniers jours.",
-                supplierName: "Système BI",
+                title: currentLocale.notifications?.monthly_report_title || "Bilan Mensuel Prêt",
+                message: currentLocale.notifications?.monthly_report_msg || "Il est temps de générer votre rapport des 30 derniers jours.",
+                supplierName: currentLocale.notifications?.bi_system || "Système BI",
                 supplierId: null
             });
         }, 2000);

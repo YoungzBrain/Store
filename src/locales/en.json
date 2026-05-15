@@ -195,12 +195,14 @@
     "notifications": {
         "no_alerts": "No alerts",
         "click_to_order": "Click to order",
-
         "supplier": "Supplier",
         "stock_low_title": "Low Stock: {name}",
         "stock_low_msg": "Only {qty} units remaining.",
         "stock_empty_title": "Out of Stock: {name}",
-        "stock_empty_msg": "{name} is completely out of stock."
+        "stock_empty_msg": "{name} is completely out of stock.",
+        "monthly_report_title": "Monthly Report Ready",
+        "monthly_report_msg": "It is time to generate your report for the last 30 days.",
+        "bi_system": "BI System"
     },
     "common": {
         "save": "Save",

@@ -190,8 +190,10 @@
     "notifications": {
         "no_alerts": "Aucune alerte",
         "click_to_order": "Cliquez pour commander",
-
-        "supplier": "Fournisseur"
+        "supplier": "Fournisseur",
+        "monthly_report_title": "Bilan Mensuel Prêt",
+        "monthly_report_msg": "Il est temps de générer votre rapport des 30 derniers jours.",
+        "bi_system": "Système BI"
     },
     "common": {
         "save": "Enregistrer",
