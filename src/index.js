@@ -780,22 +780,31 @@ ipcMain.handle('delete-expense', async (event, id) => {
 // --- Reports ---
 
 ipcMain.handle('get-daily-sales', async (event, { date, productId }) => {
-  let sql = `
-    SELECT s.*, u.username as cashier_name 
+  const salesSql = `
+    SELECT s.*, u.username as cashier_name, GROUP_CONCAT(p.name, ', ') as product_names
     FROM sales s 
     LEFT JOIN users u ON s.cashier_id = u.id 
     JOIN sale_items si ON s.id = si.sale_id
+    JOIN products p ON si.product_id = p.id
     WHERE date(s.sale_date) = ? AND s.status = "completed"
+    ${productId ? 'AND si.product_id = ?' : ''}
+    GROUP BY s.id
   `;
-  const params = [date];
-  
-  if (productId) {
-    sql += ' AND si.product_id = ?';
-    params.push(productId);
-  }
-  
-  sql += ' GROUP BY s.id'; // Avoid duplicates if multiple items in one sale
-  return await query(sql, params);
+  const sales = await query(salesSql, productId ? [date, productId] : [date]);
+
+  const summarySql = `
+    SELECT p.name, SUM(si.quantity) as total_qty, SUM(si.subtotal) as total_revenue
+    FROM sale_items si
+    JOIN products p ON si.product_id = p.id
+    JOIN sales s ON si.sale_id = s.id
+    WHERE date(s.sale_date) = ? AND s.status = "completed"
+    ${productId ? 'AND p.id = ?' : ''}
+    GROUP BY p.id
+    ORDER BY total_qty DESC
+  `;
+  const summary = await query(summarySql, productId ? [date, productId] : [date]);
+
+  return { sales, summary };
 });
 
 
@@ -844,6 +853,16 @@ ipcMain.handle('get-monthly-report-data', async (event, productId) => {
             WHERE s.status = "completed" AND s.sale_date >= ?
             ${productId ? 'AND si.product_id = ?' : ''}
             GROUP BY c.id ORDER BY total DESC LIMIT 1
+        `, productId ? [startStr, productId] : [startStr]),
+        products: await query(`
+            SELECT p.name, SUM(si.quantity) as qty_sold, SUM(si.subtotal) as revenue
+            FROM products p
+            JOIN sale_items si ON p.id = si.product_id
+            JOIN sales s ON si.sale_id = s.id
+            WHERE s.status = "completed" AND s.sale_date >= ?
+            ${productId ? 'AND p.id = ?' : ''}
+            GROUP BY p.id
+            ORDER BY qty_sold DESC
         `, productId ? [startStr, productId] : [startStr])
     };
 });

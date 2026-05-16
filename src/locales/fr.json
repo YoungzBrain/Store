@@ -178,6 +178,7 @@
         "uuid_regenerated": "UUID régénéré avec succès.",
         "regional_security": "Sécurité et Région",
         "idle_logout": "Déconnexion Auto (Minutes)",
+        "idle_logout_msg": "Déconnexion pour inactivité",
         "data_management": "Gestion des Données",
         "license_info": "Informations sur la Licence",
         "plan": "PLAN",

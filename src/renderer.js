@@ -98,6 +98,7 @@ async function init() {
             });
 
             setupEventListeners();
+            setupIdleLogout();
             checkMonthlyReport();
             setupBackupReminder();
             startLicenseChecker();
@@ -138,9 +139,10 @@ function setupIdleLogout() {
         if (idleTimer) clearTimeout(idleTimer);
         if (currentUser) {
             idleTimer = setTimeout(async () => {
+                if (!currentUser) return; // Guard against manual logout in the meantime
                 const status = await window.electronAPI.checkAppStatus();
                 if (status.isActivated && !status.isExpired) {
-                    showToast("Déconnexion pour inactivité", "info");
+                    showToast(currentLocale.settings?.idle_logout_msg || "Déconnexion pour inactivité", "info");
                     currentUser = null;
                     init();
                 }
@@ -1612,25 +1614,59 @@ window.showReportOptions = async (type) => {
 window.generateDailyReport = async () => {
     const date = document.getElementById('report-date').value;
     const productId = document.getElementById('report-product').value;
-    const sales = await window.electronAPI.getDailySales({ date, productId });
+    const res = await window.electronAPI.getDailySales({ date, productId });
+    const sales = res?.sales || [];
+    const summary = res?.summary || [];
 
     if (!sales || sales.length === 0) return showToast(currentLocale.common.error + ": No sales found for this date.", "error");
 
     const doc = new jspdf.jsPDF();
     doc.setFontSize(18);
+    doc.setTextColor(79, 70, 229);
     doc.text(`${currentLocale.reports.daily} - ${date}`, 14, 20);
     doc.setFontSize(10);
+    doc.setTextColor(100);
     doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 14, 28);
 
-    const tableData = sales.map(s => [s.id, new Date(s.sale_date).toLocaleTimeString(), s.cashier_name || 'Admin', s.total_amount.toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]);
+    const tableData = sales.map(s => [
+        s.id,
+        new Date(s.sale_date).toLocaleTimeString(),
+        s.product_names || 'N/A',
+        s.cashier_name || 'Admin',
+        s.total_amount.toLocaleString() + ' ' + (currentSettings.currency || 'XAF')
+    ]);
 
     doc.autoTable({
         startY: 35,
-        head: [['ID', currentLocale.receipt.date, currentLocale.sales.cashier, currentLocale.sales.total]],
+        head: [['ID', currentLocale.receipt.date, currentLocale.analytics.product || 'Products', currentLocale.sales.cashier, currentLocale.sales.total]],
         body: tableData,
-        foot: [['', '', 'TOTAL:', sales.reduce((sum, s) => sum + s.total_amount, 0).toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]],
-        theme: 'striped'
+        foot: [['', '', '', 'TOTAL:', sales.reduce((sum, s) => sum + s.total_amount, 0).toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]],
+        theme: 'striped',
+        headStyles: { fillColor: [79, 70, 229] },
+        styles: { fontSize: 8 },
+        columnStyles: { 2: { cellWidth: 60 } } // Give more space to product names
     });
+
+    // Daily Product Summary Table
+    if (summary.length > 0) {
+        doc.setFontSize(14);
+        doc.setTextColor(79, 70, 229);
+        doc.text((currentLocale.reports.daily_summary || 'Daily Product Summary').toUpperCase(), 14, doc.lastAutoTable.finalY + 15);
+
+        const summaryData = summary.map(p => [
+            p.name,
+            p.total_qty,
+            `${p.total_revenue.toLocaleString()} ${currentSettings.currency || 'XAF'}`
+        ]);
+
+        doc.autoTable({
+            startY: doc.lastAutoTable.finalY + 20,
+            head: [[currentLocale.analytics.product || 'Product', currentLocale.analytics.units_sold || 'Total Quantity', currentLocale.analytics.revenue || 'Revenue']],
+            body: summaryData,
+            theme: 'grid',
+            headStyles: { fillColor: [16, 185, 129] }
+        });
+    }
 
     const pdfBuffer = doc.output('arraybuffer');
     const filePath = await window.electronAPI.saveReceipt(`Daily_Report_${date}`, pdfBuffer);
@@ -1768,6 +1804,25 @@ window.generateMonthlyReport = async () => {
         headStyles: { fillColor: [79, 70, 229] }
     });
 
+    // Product Breakdown Table
+    doc.setFontSize(14);
+    doc.setTextColor(79, 70, 229);
+    doc.text((currentLocale.reports.product_breakdown || 'Product Breakdown').toUpperCase(), 20, doc.lastAutoTable.finalY + 15);
+
+    const productBody = (data.products || []).map(p => [
+        p.name,
+        p.qty_sold,
+        `${p.revenue.toLocaleString()} ${currentSettings.currency || 'XAF'}`
+    ]);
+
+    doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 20,
+        head: [[currentLocale.analytics.product || 'Product', currentLocale.analytics.units_sold || 'Quantity Sold', currentLocale.analytics.revenue || 'Revenue']],
+        body: productBody,
+        theme: 'grid',
+        headStyles: { fillColor: [16, 185, 129] }
+    });
+
     const pdfBuffer = doc.output('arraybuffer');
     const filePath = await window.electronAPI.saveReceipt(`Bilan_Mensuel_${new Date().toISOString().split('T')[0]}`, pdfBuffer);
 
@@ -1882,8 +1937,9 @@ function setupEventListeners() {
     const lo = document.getElementById('btn-logout');
     if (lo) lo.onclick = () => {
         currentUser = null;
+        if (idleTimer) clearTimeout(idleTimer);
         // cart = []; // REMOVED: Keep cart on logout as per user request
-        // saveCart();
+        saveCart();
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
 
         closeModal();

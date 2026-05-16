@@ -183,6 +183,7 @@
         "uuid_regenerated": "UUID regenerated successfully.",
         "regional_security": "Regional & Security",
         "idle_logout": "Idle Logout (Minutes)",
+        "idle_logout_msg": "Logged out due to inactivity",
         "data_management": "Data Management",
         "license_info": "License Information",
         "plan": "PLAN",
