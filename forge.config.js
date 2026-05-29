@@ -4,6 +4,7 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
+    icon: './assets/icon', // This applies the icon to the installed .exe and desktop shortcuts
     ignore: [
       /generator-pkg/,
       /\.gemini/,
@@ -15,7 +16,14 @@ module.exports = {
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
-      config: {},
+      config: {
+        name: 'StoreManager',
+        authors: 'Diyen Yem Brian',
+        description: 'Store Manager POS Application',
+        setupExe: 'StoreManager-Installer.exe',
+        setupIcon: './assets/icon.ico', // Uncomment and point to an .ico file when you have one
+        // iconUrl: 'https://yourwebsite.com/icon.ico', // URL to an .ico file used by Windows Control Panel
+      },
     },
     {
       name: '@electron-forge/maker-zip',

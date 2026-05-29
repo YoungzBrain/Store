@@ -31,6 +31,7 @@ const createWindow = () => {
     minWidth: 1024,
     minHeight: 768,
     title: 'Store Manager',
+    icon: path.join(__dirname, '../assets/icon.ico'),
     backgroundColor: '#f8fafc',
     show: false,
     webPreferences: {
