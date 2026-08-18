@@ -677,7 +677,14 @@ ipcMain.handle('get-advanced-analytics', async () => {
     };
   } catch (err) {
     console.error("BI Analytics Error:", err);
-    return null;
+    return {
+      growth: { current: 0, previous: 0 },
+      topProducts: [],
+      peakHours: [],
+      expenseBreakdown: [],
+      inventoryVal: { cost: 0, retail: 0 },
+      highMargins: []
+    };
   }
 });
 
@@ -921,9 +928,12 @@ ipcMain.handle('backup-database', async () => {
 
 ipcMain.handle('save-receipt', async (event, { id, buffer }) => {
     const receiptsDir = path.join(app.getPath('userData'), 'receipts');
-    if (!fs.existsSync(receiptsDir)) fs.mkdirSync(receiptsDir);
+    if (!fs.existsSync(receiptsDir)) fs.mkdirSync(receiptsDir, { recursive: true });
     const filePath = path.join(receiptsDir, `Ticket_${id}.pdf`);
-    fs.writeFileSync(filePath, Buffer.from(buffer));
+    const data = buffer instanceof ArrayBuffer
+      ? Buffer.from(new Uint8Array(buffer))
+      : Buffer.from(buffer);
+    fs.writeFileSync(filePath, data);
     return filePath;
 });
 

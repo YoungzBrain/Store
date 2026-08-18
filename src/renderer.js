@@ -16,6 +16,62 @@ const loadCart = () => { try { const s = localStorage.getItem('store_cart'); if 
 const saveNotifications = () => localStorage.setItem('store_notifications', JSON.stringify(notifications));
 const loadNotifications = () => { try { const s = localStorage.getItem('store_notifications'); if (s) notifications = JSON.parse(s); } catch(e) {} };
 
+function getJsPDF() {
+    const lib = window.jspdf;
+    if (!lib || typeof lib.jsPDF !== 'function') {
+        throw new Error('PDF Engine not loaded.');
+    }
+    return lib.jsPDF;
+}
+
+function createPdfDoc(options) {
+    return options ? new (getJsPDF())(options) : new (getJsPDF())();
+}
+
+function pdfOutputBuffer(doc) {
+    return doc.output('arraybuffer');
+}
+
+// jsPDF built-in fonts only support WinAnsi — locale separators (e.g. U+202F) render as gibberish.
+function formatPdfNumber(value) {
+    const n = Math.round(Number(value) || 0);
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function formatPdfAmount(value, currency) {
+    const cur = currency ?? currentSettings.currency ?? 'XAF';
+    return `${formatPdfNumber(value)} ${cur}`;
+}
+
+function formatPdfDateTime(value) {
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return 'N/A';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function formatPdfDate(value) {
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return 'N/A';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+function formatPdfTime(value) {
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return 'N/A';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+const EMPTY_ANALYTICS = {
+    growth: { current: 0, previous: 0 },
+    topProducts: [],
+    peakHours: [],
+    expenseBreakdown: [],
+    inventoryVal: { cost: 0, retail: 0 },
+    highMargins: []
+};
 
 // --- Init ---
 async function init() {
@@ -477,30 +533,28 @@ async function generateAndSaveReceipt(id, preData = null) {
 
             return null;
         }
-        const jspdfObj = window.jspdf;
-        if (!jspdfObj) throw new Error("PDF Engine not loaded.");
-        const doc = new jspdfObj.jsPDF({ unit: 'mm', format: [80, 150] });
+        const doc = createPdfDoc({ unit: 'mm', format: [80, 150] });
 
         doc.setFontSize(14);
         doc.text(currentSettings.name || 'Store', 40, 10, { align: 'center' });
         doc.setFontSize(8);
         doc.text(`${currentLocale.receipt.ticket || 'Ticket'} #${id}`, 10, 20);
-        const saleDate = data.sale && data.sale.sale_date ? new Date(data.sale.sale_date).toLocaleString() : 'N/A';
+        const saleDate = data.sale && data.sale.sale_date ? formatPdfDateTime(data.sale.sale_date) : 'N/A';
         doc.text(`${currentLocale.receipt.date || 'Date'}: ${saleDate}`, 10, 24);
         doc.line(10, 28, 70, 28);
 
         let y = 35;
         (data.items || []).forEach(i => {
             doc.text(`${i.product_name || (currentLocale.receipt.unknown || 'Unknown')}`, 10, y);
-            doc.text(`${i.quantity || 0} x ${i.unit_price || 0}`, 10, y + 4);
-            doc.text(`${(i.subtotal || 0).toLocaleString()}`, 70, y + 4, { align: 'right' });
+            doc.text(`${i.quantity || 0} x ${formatPdfNumber(i.unit_price || 0)}`, 10, y + 4);
+            doc.text(formatPdfNumber(i.subtotal || 0), 70, y + 4, { align: 'right' });
             y += 10;
         });
 
         doc.line(10, y, 70, y);
         doc.setFontSize(10);
         const totalAmt = data.sale ? data.sale.total_amount : 0;
-        doc.text(`${currentLocale.receipt.total || 'TOTAL'}: ${totalAmt.toLocaleString()} ${currentSettings.currency || 'XAF'}`, 70, y + 8, { align: 'right' });
+        doc.text(`${currentLocale.receipt.total || 'TOTAL'}: ${formatPdfAmount(totalAmt)}`, 70, y + 8, { align: 'right' });
 
         doc.setFontSize(8);
         const cashier = data.sale && data.sale.cashier_name ? data.sale.cashier_name : 'Admin';
@@ -511,8 +565,7 @@ async function generateAndSaveReceipt(id, preData = null) {
         doc.setFont('Helvetica', 'bold');
         doc.text(`${currentSettings.name || 'Store'}!`, 40, y + 30, { align: 'center' });
 
-        const arrayBuffer = doc.output('arraybuffer');
-        return await window.electronAPI.saveReceipt(id, arrayBuffer);
+        return await window.electronAPI.saveReceipt(id, pdfOutputBuffer(doc));
     } catch (e) {
         alert(currentLocale.sales.pdf_error || "PDF Error: " + e.message);
         return null;
@@ -977,7 +1030,7 @@ window.triggerBackup = async () => {
 
 window.expandAnalyticsCard = (cardId) => {
     const card = document.getElementById(cardId);
-    if (!card) return;
+    if (!card || !lastBiData || typeof Chart === 'undefined') return;
     const overlay = document.getElementById('analytics-overlay');
     const clone = card.cloneNode(true);
     clone.id = cardId + '-expanded';
@@ -1045,8 +1098,9 @@ window.expandAnalyticsCard = (cardId) => {
 let lastBiData = null;
 async function renderAnalytics() {
     const summary = await window.electronAPI.getAnalyticsSummary() || {};
-    const bi = await window.electronAPI.getAdvancedAnalytics();
-    if (!bi) return;
+    const bi = { ...EMPTY_ANALYTICS, ...(await window.electronAPI.getAdvancedAnalytics() || {}) };
+    bi.growth = { ...EMPTY_ANALYTICS.growth, ...(bi.growth || {}) };
+    bi.inventoryVal = { ...EMPTY_ANALYTICS.inventoryVal, ...(bi.inventoryVal || {}) };
     lastBiData = bi;
 
     if (!currentLocale.analytics) {
@@ -1113,7 +1167,7 @@ async function renderAnalytics() {
                         <table class="data-table mt-4">
                             <thead><tr><th>${currentLocale.analytics.product}</th><th>${currentLocale.analytics.margin}</th></tr></thead>
                             <tbody>
-                                ${bi.highMargins.map(m => `<tr><td>${m.name}</td><td><span class="status-pill status-ok">${m.margin.toFixed(1)}%</span></td></tr>`).join('')}
+                                ${(bi.highMargins || []).map(m => `<tr><td>${m.name}</td><td><span class="status-pill status-ok">${Number(m.margin || 0).toFixed(1)}%</span></td></tr>`).join('')}
                             </tbody>
                         </table>
                     </div>
@@ -1204,6 +1258,11 @@ async function renderAnalytics() {
     }
 
     // --- Chart Implementations ---
+    if (typeof Chart === 'undefined') {
+        showToast((currentLocale.analytics?.chart_unavailable || 'Charts unavailable') + ' — reload the app.', 'error');
+        return;
+    }
+
     const topCtx = document.getElementById('topProductsChart');
     if (topCtx && bi.topProducts?.length) {
         if (topCtx._chart) topCtx._chart.destroy();
@@ -1612,6 +1671,7 @@ window.showReportOptions = async (type) => {
 };
 
 window.generateDailyReport = async () => {
+    try {
     const date = document.getElementById('report-date').value;
     const productId = document.getElementById('report-product').value;
     const res = await window.electronAPI.getDailySales({ date, productId });
@@ -1620,27 +1680,27 @@ window.generateDailyReport = async () => {
 
     if (!sales || sales.length === 0) return showToast(currentLocale.common.error + ": No sales found for this date.", "error");
 
-    const doc = new jspdf.jsPDF();
+    const doc = createPdfDoc();
     doc.setFontSize(18);
     doc.setTextColor(79, 70, 229);
     doc.text(`${currentLocale.reports.daily} - ${date}`, 14, 20);
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 14, 28);
+    doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 14, 28);
 
     const tableData = sales.map(s => [
         s.id,
-        new Date(s.sale_date).toLocaleTimeString(),
+        formatPdfTime(s.sale_date),
         s.product_names || 'N/A',
         s.cashier_name || 'Admin',
-        s.total_amount.toLocaleString() + ' ' + (currentSettings.currency || 'XAF')
+        formatPdfAmount(s.total_amount)
     ]);
 
     doc.autoTable({
         startY: 35,
         head: [['ID', currentLocale.receipt.date, currentLocale.analytics.product || 'Products', currentLocale.sales.cashier, currentLocale.sales.total]],
         body: tableData,
-        foot: [['', '', '', 'TOTAL:', sales.reduce((sum, s) => sum + s.total_amount, 0).toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]],
+        foot: [['', '', '', 'TOTAL:', formatPdfAmount(sales.reduce((sum, s) => sum + s.total_amount, 0))]],
         theme: 'striped',
         headStyles: { fillColor: [79, 70, 229] },
         styles: { fontSize: 8 },
@@ -1656,7 +1716,7 @@ window.generateDailyReport = async () => {
         const summaryData = summary.map(p => [
             p.name,
             p.total_qty,
-            `${p.total_revenue.toLocaleString()} ${currentSettings.currency || 'XAF'}`
+            formatPdfAmount(p.total_revenue)
         ]);
 
         doc.autoTable({
@@ -1668,12 +1728,15 @@ window.generateDailyReport = async () => {
         });
     }
 
-    const pdfBuffer = doc.output('arraybuffer');
-    const filePath = await window.electronAPI.saveReceipt(`Daily_Report_${date}`, pdfBuffer);
+    const filePath = await window.electronAPI.saveReceipt(`Daily_Report_${date}`, pdfOutputBuffer(doc));
     if (filePath) window.electronAPI.openFile(filePath);
+    } catch (e) {
+        showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
+    }
 };
 
 window.generateStockReport = async () => {
+    try {
     let products = await window.electronAPI.getProducts() || [];
     const alertsOnly = document.getElementById('stock-alerts-only')?.checked;
     if (alertsOnly) {
@@ -1682,7 +1745,7 @@ window.generateStockReport = async () => {
 
     if (products.length === 0) return showToast(currentLocale.common.error + ": No items to report.", "error");
 
-    const doc = new jspdf.jsPDF();
+    const doc = createPdfDoc();
 
     doc.setFontSize(18);
     doc.setTextColor(79, 70, 229);
@@ -1691,13 +1754,13 @@ window.generateStockReport = async () => {
     doc.setFontSize(10);
     doc.setTextColor(100);
     doc.text(`${currentLocale.settings.shop}: ${currentSettings.name}`, 14, 30);
-    doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 14, 35);
+    doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 14, 35);
 
     const body = products.map(p => {
         let status = currentLocale.inventory.in_stock;
         if (p.quantity === 0) status = currentLocale.inventory.out_of_stock;
         else if (p.quantity <= p.low_stock_threshold) status = currentLocale.inventory.low_stock_pill;
-        return [p.name, p.category_name || currentLocale.receipt.unknown, p.quantity, p.selling_price.toLocaleString(), status];
+        return [p.name, p.category_name || currentLocale.receipt.unknown, p.quantity, formatPdfNumber(p.selling_price), status];
     });
 
     doc.autoTable({
@@ -1713,38 +1776,44 @@ window.generateStockReport = async () => {
         }
     });
 
-    const pdfBuffer = doc.output('arraybuffer');
-    const filePath = await window.electronAPI.saveReceipt(`Stock_Report`, pdfBuffer);
+    const filePath = await window.electronAPI.saveReceipt(`Stock_Report`, pdfOutputBuffer(doc));
     if (filePath) window.electronAPI.openFile(filePath);
+    } catch (e) {
+        showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
+    }
 };
 
 window.generateExpenseReport = async () => {
+    try {
     const expenses = await window.electronAPI.getExpenses();
-    const doc = new jspdf.jsPDF();
+    const doc = createPdfDoc();
     doc.setFontSize(18);
     doc.text(currentLocale.reports.expenses, 14, 20);
 
     const tableData = expenses.map(e => [
-        new Date(e.expense_date).toLocaleDateString(),
+        formatPdfDate(e.expense_date),
         e.description,
         e.category || 'General',
-        e.amount.toLocaleString() + ' ' + (currentSettings.currency || 'XAF')
+        formatPdfAmount(e.amount)
     ]);
 
     doc.autoTable({
         startY: 35,
         head: [[currentLocale.expenses.date, currentLocale.expenses.description, currentLocale.expenses.category, currentLocale.expenses.amount]],
         body: tableData,
-        foot: [['', '', 'TOTAL:', expenses.reduce((sum, e) => sum + e.amount, 0).toLocaleString() + ' ' + (currentSettings.currency || 'XAF')]],
+        foot: [['', '', 'TOTAL:', formatPdfAmount(expenses.reduce((sum, e) => sum + e.amount, 0))]],
         theme: 'grid'
     });
 
-    const pdfBuffer = doc.output('arraybuffer');
-    const filePath = await window.electronAPI.saveReceipt(`Expense_Report`, pdfBuffer);
+    const filePath = await window.electronAPI.saveReceipt(`Expense_Report`, pdfOutputBuffer(doc));
     if (filePath) window.electronAPI.openFile(filePath);
+    } catch (e) {
+        showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
+    }
 };
 
 window.generateMonthlyReport = async () => {
+    try {
     const sel = document.getElementById('report-product-monthly');
     const productId = sel?.value;
     const productName = productId ? sel.options[sel.selectedIndex].text : null;
@@ -1752,7 +1821,7 @@ window.generateMonthlyReport = async () => {
     const data = await window.electronAPI.getMonthlyReportData(productId);
     if (!data) return alert(currentLocale.common.error);
 
-    const doc = new jspdf.jsPDF();
+    const doc = createPdfDoc();
     doc.setFontSize(22);
     doc.setTextColor(79, 70, 229);
     doc.text(currentLocale.reports.monthly.toUpperCase(), 105, 25, { align: 'center' });
@@ -1768,9 +1837,9 @@ window.generateMonthlyReport = async () => {
         doc.setFont('helvetica', 'bold');
         doc.text(`${currentLocale.analytics.product || 'Product'}: ${productName}`, 20, 59);
         doc.setFont('helvetica', 'normal');
-        doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 20, 66);
+        doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 20, 66);
     } else {
-        doc.text(`${currentLocale.receipt.date}: ${new Date().toLocaleString()}`, 20, 59);
+        doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 20, 59);
     }
 
     // Summary Boxes
@@ -1782,13 +1851,13 @@ window.generateMonthlyReport = async () => {
     doc.setFontSize(10);
     doc.text(currentLocale.analytics.sales.toUpperCase(), 25, 80);
     doc.setFontSize(16);
-    doc.text(`${data.totalSales.toLocaleString()} ${currentSettings.currency || 'XAF'}`, 25, 95);
+    doc.text(formatPdfAmount(data.totalSales), 25, 95);
 
     doc.setFontSize(10);
     doc.text(currentLocale.analytics.profit.toUpperCase(), 115, 80);
     doc.setFontSize(16);
     doc.setTextColor(16, 185, 129);
-    doc.text(`${data.netProfit.toLocaleString()} ${currentSettings.currency || 'XAF'}`, 115, 95);
+    doc.text(formatPdfAmount(data.netProfit), 115, 95);
 
     // Details Table
     doc.autoTable({
@@ -1796,7 +1865,7 @@ window.generateMonthlyReport = async () => {
         head: [[currentLocale.reports.indicator, currentLocale.reports.value]],
         body: [
             [currentLocale.analytics.transactions, data.transactionCount],
-            [currentLocale.analytics.expenses, `${data.totalExpenses.toLocaleString()} ${currentSettings.currency || 'XAF'}`],
+            [currentLocale.analytics.expenses, formatPdfAmount(data.totalExpenses)],
             [currentLocale.reports.top_category, data.topCategory ? data.topCategory.name : 'N/A'],
             [currentLocale.reports.margin, `${((data.netProfit / (data.totalSales || 1)) * 100).toFixed(1)}%`]
         ],
@@ -1812,7 +1881,7 @@ window.generateMonthlyReport = async () => {
     const productBody = (data.products || []).map(p => [
         p.name,
         p.qty_sold,
-        `${p.revenue.toLocaleString()} ${currentSettings.currency || 'XAF'}`
+        formatPdfAmount(p.revenue)
     ]);
 
     doc.autoTable({
@@ -1823,8 +1892,7 @@ window.generateMonthlyReport = async () => {
         headStyles: { fillColor: [16, 185, 129] }
     });
 
-    const pdfBuffer = doc.output('arraybuffer');
-    const filePath = await window.electronAPI.saveReceipt(`Bilan_Mensuel_${new Date().toISOString().split('T')[0]}`, pdfBuffer);
+    const filePath = await window.electronAPI.saveReceipt(`Bilan_Mensuel_${new Date().toISOString().split('T')[0]}`, pdfOutputBuffer(doc));
 
     if (filePath) {
         window.electronAPI.openFile(filePath);
@@ -1833,6 +1901,9 @@ window.generateMonthlyReport = async () => {
         await window.electronAPI.saveSetting('last_monthly_report', now.toString());
         currentSettings.last_monthly_report = now.toString();
         showToast(currentLocale.common.success, "success");
+    }
+    } catch (e) {
+        showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
     }
 };
 
