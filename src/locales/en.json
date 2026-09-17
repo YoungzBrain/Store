@@ -40,7 +40,9 @@
         "sale_success_receipt": "Sale successful! Want to view receipt?",
         "validation_error": "Validation Error: ",
         "critical_error": "Critical Error: ",
-        "pdf_error": "PDF Error: "
+        "pdf_error": "PDF Error: ",
+        "barcode_scanned": "Product added via barcode:",
+        "barcode_not_found": "No product found with barcode"
     },
     "receipt": {
         "title": "Receipt",
@@ -54,6 +56,7 @@
     "inventory": {
         "title": "Inventory Management",
         "add": "Add Product",
+        "import": "Import (CSV / PDF)",
         "search": "Search inventory...",
         "name": "Name",
         "category": "Category",
@@ -66,7 +69,12 @@
         "in_stock": "In Stock",
         "out_of_stock": "Out of Stock",
         "low_stock_pill": "Low Stock",
-        "available_stock": "Available Stock"
+        "available_stock": "Available Stock",
+        "barcode": "Barcode",
+        "generate_barcode": "Generate",
+        "scan_barcode": "Scan or enter barcode...",
+        "print_barcode": "Print Barcode",
+        "barcode_label_title": "Barcode Label"
     },
     "suppliers": {
         "title": "Suppliers",

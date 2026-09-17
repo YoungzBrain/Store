@@ -67,5 +67,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // File Management
     saveReceipt: (id, buffer) => ipcRenderer.invoke('save-receipt', { id, buffer }),
     openFile: (filePath) => ipcRenderer.invoke('open-file', filePath),
-    backupDatabase: () => ipcRenderer.invoke('backup-database')
+    importInventory: () => ipcRenderer.invoke('import-inventory')
 });

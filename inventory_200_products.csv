@@ -1,0 +1,238 @@
+name,category,cost_price,selling_price,quantity,low_stock_threshold
+Riz Parfumé 5kg,Épicerie,4200,5000,45,10
+Riz Blanc Long Grain 1kg,Épicerie,800,1000,80,15
+Riz Basmati Royal 1kg,Épicerie,1800,2300,35,8
+Farine de Blé 1kg,Épicerie,700,900,120,20
+Sucre Blanc en Morceaux 1kg,Épicerie,850,1100,90,15
+Sucre Roux de Canne 1kg,Épicerie,950,1250,60,10
+Huile Végétale Raffinée 1L,Épicerie,1300,1600,110,20
+Huile d'Olive Extra Vierge 750ml,Épicerie,4500,5800,25,5
+Huile de Tournesol 5L,Épicerie,6500,7800,30,5
+Sel de Table Iodé 500g,Épicerie,200,300,150,25
+Pâtes Spaghetti 500g,Épicerie,450,600,140,20
+Pâtes Macaroni 500g,Épicerie,450,600,130,20
+Pâtes Penne Rigate 500g,Épicerie,500,700,85,15
+Concentré de Tomate 70g,Épicerie,150,250,200,30
+Concentré de Tomate Boîte 400g,Épicerie,700,950,90,15
+Sauce Tomate Cuisinée 350g,Épicerie,800,1100,50,10
+Mayonnaise Traditionnelle 500g,Épicerie,1500,1950,40,8
+Moutarde de Dijon 250g,Épicerie,900,1200,35,5
+Ketchup Doux 500g,Épicerie,1100,1450,45,10
+Vinaigre d'Alcool Blanc 1L,Épicerie,500,700,70,10
+Bouillon Cube Poulet (Boîte de 24),Épicerie,1000,1300,80,15
+Bouillon Cube Boeuf (Boîte de 24),Épicerie,1000,1300,75,15
+Sardines à l'Huile Végétale 125g,Épicerie,450,600,110,20
+Thon Entier à l'Huile 160g,Épicerie,1200,1600,65,10
+Maïs Doux en Grains 400g,Épicerie,750,1000,55,10
+Petits Pois Carottes 400g,Épicerie,800,1100,50,10
+Haricots Rouges Boîte 400g,Épicerie,750,1000,60,10
+Lait Concentré Sucré 397g,Épicerie,800,1050,100,20
+Lait Concentré Non Sucré 410g,Épicerie,750,1000,90,15
+Lait en Poudre Sachet 400g,Épicerie,1800,2300,50,10
+Café Soluble Classique 100g,Épicerie,1500,2000,40,8
+Café Moulu Torréfié 250g,Épicerie,2200,2800,30,5
+Thé Noir en Sachets (Boîte de 25),Épicerie,800,1100,70,10
+Thé Vert à la Menthe (Boîte de 25),Épicerie,900,1250,55,10
+Chocolat en Poudre 500g,Épicerie,1600,2100,45,8
+Confiture de Fraise 370g,Épicerie,1200,1600,35,5
+Confiture d'Abricot 370g,Épicerie,1200,1600,30,5
+Pâte à Tartiner Noisette 400g,Épicerie,2400,3100,40,8
+Miel Pur Toutes Fleurs 500g,Épicerie,2800,3600,25,5
+Flocons d'Avoine 500g,Épicerie,1100,1500,40,8
+Céréales Maïs Croustillant 375g,Épicerie,1700,2200,35,5
+Céréales Chocolatées 375g,Épicerie,1900,2500,40,8
+Eau Minérale Naturelle 1.5L,Boissons,300,450,180,30
+Eau Minérale Pack de 6 x 1.5L,Boissons,1600,2200,50,10
+Eau Minérale 500ml,Boissons,180,250,220,40
+Eau Gazeuse 1L,Boissons,450,650,80,15
+Soda Cola Bouteille 1.5L,Boissons,650,900,100,20
+Soda Cola Canette 33cl,Boissons,350,500,140,25
+Soda Orange Bouteille 1.5L,Boissons,650,900,90,15
+Soda Citron Lime Canette 33cl,Boissons,350,500,120,20
+Soda Tonic 1L,Boissons,700,950,60,10
+Jus d'Orange 100% Pur Jus 1L,Boissons,1200,1600,75,15
+Jus de Pomme 1L,Boissons,1100,1500,70,12
+Jus d'Ananas 1L,Boissons,1100,1500,65,12
+Jus de Mangue Nectar 1L,Boissons,1200,1600,60,10
+Jus Multifruits 1L,Boissons,1100,1500,80,15
+Boisson Énergisante Canette 250ml,Boissons,600,850,110,20
+Sirop de Grenadine 750ml,Boissons,1500,2000,30,5
+Sirop de Menthe 750ml,Boissons,1500,2000,25,5
+Thé Glacé Pêche 1.5L,Boissons,900,1250,50,10
+Bière Blonde 33cl,Boissons,500,700,120,24
+Bière Blonde 65cl,Boissons,800,1100,96,20
+Bière Brune 50cl,Boissons,850,1150,60,12
+Bière Sans Alcool 33cl,Boissons,550,750,50,10
+Vin Rouge de Table 75cl,Boissons,2500,3400,35,6
+Vin Blanc Sec 75cl,Boissons,2600,3500,30,6
+Vin Rosé Fruité 75cl,Boissons,2400,3300,28,5
+Champagne Brut 75cl,Boissons,18000,24000,12,3
+Lait Demi-Écrémé UHT 1L,Produits Laitiers,800,1050,110,20
+Lait Entier UHT 1L,Produits Laitiers,850,1100,90,15
+Yaourt Nature Pack de 4,Produits Laitiers,1000,1350,60,12
+Yaourt Aromatisé Fraise Pack de 4,Produits Laitiers,1100,1450,65,12
+Yaourt Aromatisé Vanille Pack de 4,Produits Laitiers,1100,1450,60,12
+Yaourt à Boire Fraise 500ml,Produits Laitiers,750,1000,45,10
+Beurre Doux Plaquette 200g,Produits Laitiers,1400,1850,40,8
+Beurre Demi-Sel 200g,Produits Laitiers,1450,1900,35,8
+Margarine Végétale Tartine 250g,Produits Laitiers,650,900,70,12
+Crème Fraîche Liquide 20cl,Produits Laitiers,700,950,50,10
+Crème Fraîche Épaisse 250g,Produits Laitiers,900,1250,40,8
+Fromage Fondu en Portions (Boîte de 16),Produits Laitiers,1500,2000,55,10
+Fromage en Tranches Sandwich 200g,Produits Laitiers,1200,1650,45,10
+Fromage Mozzarella Râpée 200g,Produits Laitiers,1600,2150,30,5
+Fromage Gouda Bloc 250g,Produits Laitiers,2100,2800,25,5
+Fromage Camembert 250g,Produits Laitiers,1900,2600,20,5
+Œufs Frais de Poule (Plateau de 30),Produits Laitiers,2200,2900,40,8
+Œufs Frais Boîte de 6,Produits Laitiers,500,700,60,12
+Biscuits Petit Déjeuner 300g,Snacks & Biscuits,1100,1500,60,10
+Biscuits Sablés Pur Beurre 200g,Snacks & Biscuits,950,1300,50,10
+Cookies aux Pépites de Chocolat 200g,Snacks & Biscuits,1200,1650,65,12
+Gaufrettes Vanille 150g,Snacks & Biscuits,600,850,80,15
+Gaufrettes Chocolat 150g,Snacks & Biscuits,600,850,85,15
+Biscuits Fourrés Chocolat 300g,Snacks & Biscuits,1000,1400,70,12
+Madeleines Traditionnelles 250g,Snacks & Biscuits,1300,1750,40,8
+Chips Salées Nature 150g,Snacks & Biscuits,850,1200,90,15
+Chips Barbecue 150g,Snacks & Biscuits,850,1200,80,15
+Chips Fromage & Oignon 150g,Snacks & Biscuits,850,1200,75,15
+Arachides Grillées Salées 200g,Snacks & Biscuits,600,850,100,20
+Noix de Cajou Grillées 150g,Snacks & Biscuits,1800,2400,35,6
+Popcorn Sucré 100g,Snacks & Biscuits,500,700,65,10
+Tablette Chocolat Noir 70% 100g,Snacks & Biscuits,1100,1500,50,10
+Tablette Chocolat au Lait 100g,Snacks & Biscuits,1000,1400,55,10
+Tablette Chocolat Noisettes 100g,Snacks & Biscuits,1200,1650,45,8
+Bonbons Gélifiés Fruits 150g,Snacks & Biscuits,700,1000,70,12
+Chewing-gum Sans Sucre Menthe,Snacks & Biscuits,350,500,120,20
+Sucettes Assorties (Sachet de 10),Snacks & Biscuits,600,850,60,10
+Savon de Toilette Douceur 100g,Hygiène & Beauté,400,550,130,25
+Savon Antibactérien 100g,Hygiène & Beauté,450,650,120,20
+Gel Douche Hydratant 500ml,Hygiène & Beauté,1800,2450,45,8
+Gel Douche Rafraîchissant Homme 250ml,Hygiène & Beauté,1400,1900,40,8
+Shampooing Antipelliculaire 400ml,Hygiène & Beauté,2200,2950,35,6
+Shampooing Cheveux Normaux 400ml,Hygiène & Beauté,1900,2600,40,8
+Après-Shampooing Démêlant 250ml,Hygiène & Beauté,1700,2300,30,5
+Dentifrice Protection Complète 75ml,Hygiène & Beauté,800,1100,95,15
+Dentifrice Blanchissant 75ml,Hygiène & Beauté,1100,1500,60,10
+Brosse à Dents Souple,Hygiène & Beauté,450,650,110,20
+Brosse à Dents Médium,Hygiène & Beauté,450,650,105,20
+Bain de Bouche Fraîcheur 500ml,Hygiène & Beauté,2100,2800,28,5
+Déodorant Spray Homme 150ml,Hygiène & Beauté,1600,2200,50,10
+Déodorant Roll-on Femme 50ml,Hygiène & Beauté,1200,1650,55,10
+Lait Corporel Nourrissant 400ml,Hygiène & Beauté,2600,3500,30,6
+Crème Hydratante Visage 50ml,Hygiène & Beauté,2200,3000,25,5
+Mousse à Raser Peaux Sensibles 200ml,Hygiène & Beauté,1500,2050,35,6
+Rasoirs Jetables (Pack de 5),Hygiène & Beauté,1000,1400,70,12
+Papier Toilette Pack de 4 Rouleaux,Hygiène & Beauté,900,1250,90,18
+Papier Toilette Pack de 12 Rouleaux,Hygiène & Beauté,2400,3200,45,8
+Serviettes Hygiéniques Normales (Boîte de 10),Hygiène & Beauté,700,950,100,20
+Serviettes Hygiéniques Nuit (Boîte de 8),Hygiène & Beauté,850,1150,80,15
+Lingettes Nettoyantes Bébé (Pack de 72),Hygiène & Beauté,1300,1800,50,10
+Couches Bébé Taille 3 (Pack de 40),Hygiène & Beauté,4500,5900,30,5
+Couches Bébé Taille 4 (Pack de 36),Hygiène & Beauté,4500,5900,28,5
+Coton-Tiges Boîte de 200,Hygiène & Beauté,500,700,85,15
+Gel Hydroalcoolique 100ml,Hygiène & Beauté,600,850,75,15
+Pansements Adhésifs Assortis (Boîte de 20),Hygiène & Beauté,650,900,60,10
+Lessive en Poudre 1kg,Entretien & Maison,1200,1600,80,15
+Lessive en Poudre 3kg,Entretien & Maison,3200,4200,35,6
+Lessive Liquide Concentrée 1.5L,Entretien & Maison,2800,3700,30,6
+Assouplissant Textile 1L,Entretien & Maison,1500,2000,40,8
+Liquide Vaisselle Citron 750ml,Entretien & Maison,800,1100,90,15
+Liquide Vaisselle Pomme 500ml,Entretien & Maison,600,850,100,18
+Éponges Abrasives (Pack de 3),Entretien & Maison,450,650,110,20
+Eau de Javel Désinfectante 1L,Entretien & Maison,550,750,120,20
+Nettoyant Multi-Surfaces 1L,Entretien & Maison,1100,1500,55,10
+Nettoyant Sol Fraîcheur Citron 1L,Entretien & Maison,1200,1650,50,10
+Nettoyant Vitres Spray 500ml,Entretien & Maison,1000,1400,45,8
+Désodorisant d'Intérieur Aérosol 300ml,Entretien & Maison,1100,1500,50,10
+Insecticide Volants & Rampants 400ml,Entretien & Maison,1600,2200,45,8
+Sacs Poubelle 30L (Rouleau de 20),Entretien & Maison,800,1100,75,12
+Sacs Poubelle 50L (Rouleau de 10),Entretien & Maison,900,1250,65,10
+Papier Aluminium 10m,Entretien & Maison,750,1000,60,10
+Film Étirable Alimentaire 30m,Entretien & Maison,650,900,70,12
+Papier Cuisson 10m,Entretien & Maison,800,1100,50,10
+Essuie-Tout Rouleaux (Pack de 2),Entretien & Maison,950,1300,70,12
+Allumettes Boîte Familiale (Pack de 10),Entretien & Maison,400,600,100,20
+Piles Alcalines AA (Pack de 4),Entretien & Maison,1200,1650,60,10
+Piles Alcalines AAA (Pack de 4),Entretien & Maison,1200,1650,55,10
+Ampoule LED 9W Blanc Chaud E27,Entretien & Maison,900,1300,40,8
+Ampoule LED 12W Blanc Froid E27,Entretien & Maison,1100,1550,35,8
+Balai Brosse avec Manche,Entretien & Maison,2000,2700,25,5
+Serpillière Microfibre,Entretien & Maison,850,1200,50,10
+Seau Plastique Gradué 10L,Entretien & Maison,1500,2100,20,5
+Pain de Mie Tranché 500g,Boulangerie,900,1250,45,10
+Pain Baguette Fraîche,Boulangerie,150,200,60,15
+Brioche Tressée Pur Beurre 400g,Boulangerie,1600,2200,25,5
+Croissant au Beurre,Boulangerie,250,350,50,10
+Pain au Chocolat,Boulangerie,300,400,50,10
+Biscottes Dorées 300g,Boulangerie,1000,1350,40,8
+Pain pour Burger (Pack de 4),Boulangerie,950,1300,35,8
+Pain pour Hot Dog (Pack de 4),Boulangerie,850,1200,30,6
+Cahier Grand Format 96 Pages,Papeterie,600,850,120,25
+Cahier Petit Format 96 Pages,Papeterie,350,500,150,30
+Cahier de Dessin 32 Pages,Papeterie,500,700,70,12
+Stylo à Bille Bleu (Boîte de 10),Papeterie,800,1100,80,15
+Stylo à Bille Noir (Boîte de 10),Papeterie,800,1100,60,10
+Stylo à Bille Rouge (Boîte de 10),Papeterie,800,1100,50,10
+Crayons de Couleur (Boîte de 12),Papeterie,950,1300,65,10
+Crayons à Papier HB (Pack de 4),Papeterie,400,600,90,15
+Gomme Blanche Plastique,Papeterie,150,250,130,20
+Taille-Crayon avec Réservoir,Papeterie,300,450,95,15
+Règle Plate Transparente 30cm,Papeterie,250,400,100,18
+Bâton de Colle 21g,Papeterie,400,600,80,12
+Ciseaux Scolaires 13cm,Papeterie,600,850,55,10
+Surligneur Jaune Fluo,Papeterie,350,500,85,15
+Marqueur Permanent Noir,Papeterie,450,650,70,12
+Correcteur Liquide Ruban 5mm,Papeterie,650,900,60,10
+Paquet de Feuilles A4 500 Feuilles 80g,Papeterie,2800,3600,40,8
+Chemise Carton A4 avec Élastique,Papeterie,350,500,90,15
+Bloc-Notes Adhésif Jaune 76x76mm,Papeterie,450,650,80,12
+Agrafeuse de Bureau 24/6,Papeterie,1500,2100,25,5
+Boîte d'Agrafes 24/6 (1000 pcs),Papeterie,300,450,80,12
+Câble USB Type-C 1m Charge Rapide,Électronique,1200,1800,50,10
+Câble Lightning pour iPhone 1m,Électronique,1500,2200,45,10
+Câble Micro-USB 1m,Électronique,800,1300,40,8
+Adaptateur Secteur USB 20W,Électronique,2800,3900,30,5
+Écouteurs Filaire Jack 3.5mm avec Micro,Électronique,1500,2300,35,6
+Écouteurs Sans Fil Bluetooth TWS,Électronique,6500,8900,20,4
+Batterie Externe Powerbank 10000mAh,Électronique,7500,9900,18,3
+Batterie Externe Powerbank 20000mAh,Électronique,12000,15900,12,3
+Clé USB 32GB 3.0,Électronique,2600,3600,28,5
+Clé USB 64GB 3.0,Électronique,3800,5200,22,5
+Carte Mémoire MicroSD 32GB avec Adaptateur,Électronique,2500,3500,25,5
+Carte Mémoire MicroSD 64GB,Électronique,3700,5000,20,4
+Souris Optique Filaire USB,Électronique,2200,3200,25,5
+Souris Sans Fil 2.4GHz,Électronique,3800,5200,20,4
+Tapis de Souris Ergonomique,Électronique,1100,1650,35,6
+Multiprise 4 Prises avec Interrupteur 1.5m,Électronique,3500,4800,22,4
+Rallonge Électrique 3m,Électronique,2800,3900,18,4
+Support Téléphone Portable de Bureau,Électronique,1400,2100,30,5
+Support Téléphone pour Voiture Magnétique,Électronique,1900,2700,25,5
+Torche LED Rechargeable USB,Électronique,3200,4400,20,4
+Tomates Fraîches 1kg,Fruits & Légumes,800,1100,40,10
+Oignons Jaunes 1kg,Fruits & Légumes,600,850,60,15
+Pommes de Terre 1kg,Fruits & Légumes,700,950,55,12
+Ail Blanc Filet 250g,Fruits & Légumes,500,700,50,10
+Gingembre Frais 500g,Fruits & Légumes,900,1250,30,6
+Poivrons Verts 500g,Fruits & Légumes,750,1050,35,8
+Carottes Fraîches 1kg,Fruits & Légumes,650,900,45,10
+Concombres Frais 1kg,Fruits & Légumes,600,850,35,8
+Pommes Rouges 1kg,Fruits & Légumes,1400,1900,40,8
+Bananes Douces Régime 1kg,Fruits & Légumes,500,700,50,10
+Oranges à Jus 1kg,Fruits & Légumes,900,1250,45,10
+Citrons Jaunes Filet 500g,Fruits & Légumes,700,950,40,8
+Ananas Frais Entier,Fruits & Légumes,800,1100,25,5
+Pastèque Entière Moyenne,Fruits & Légumes,1800,2500,15,3
+Avocats Mûrs 1kg,Fruits & Légumes,1100,1500,30,6
+Poitrines de Poulet Frais 1kg,Boucherie,2800,3600,25,5
+Cuisses de Poulet Surgelées 1kg,Boucherie,1900,2500,40,8
+Ailes de Poulet Surgelées 1kg,Boucherie,2100,2700,35,8
+Viande de Bœuf Hachée 500g,Boucherie,2200,2900,20,4
+Steak de Bœuf 500g,Boucherie,3000,3900,18,3
+Saucisses de Francfort (Pack de 10),Boucherie,1500,2050,35,6
+Poisson Maquereau Surgelé 1kg,Boucherie,1600,2200,45,10
+Crevettes Décortiquées Surgelées 400g,Boucherie,4200,5600,15,3
+Glace Vanille Bac 1L,Surgelés,2200,2950,20,4
+Glace Chocolat Bac 1L,Surgelés,2200,2950,20,4
+Frites Surgelées Coupe Standard 1kg,Surgelés,1400,1900,35,8
+Pizza Surgelée Margherita 350g,Surgelés,1800,2400,25,5
+Pizza Surgelée 4 Fromages 380g,Surgelés,2200,2900,20,4

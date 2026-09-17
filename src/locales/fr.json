@@ -35,7 +35,9 @@
         "sale_success_receipt": "Vente validée! Voulez-vous voir le reçu?",
         "validation_error": "Erreur validation: ",
         "critical_error": "Critique: ",
-        "pdf_error": "PDF Error: "
+        "pdf_error": "PDF Error: ",
+        "barcode_scanned": "Produit ajouté par code-barres :",
+        "barcode_not_found": "Aucun produit trouvé avec le code-barres"
     },
     "receipt": {
         "title": "Reçu",
@@ -49,6 +51,7 @@
     "inventory": {
         "title": "Gestion du Stock",
         "add": "Nouveau Produit",
+        "import": "Importer (CSV / PDF)",
         "search": "Rechercher...",
         "name": "Nom",
         "category": "Catégorie",
@@ -61,7 +64,12 @@
         "in_stock": "En Stock",
         "out_of_stock": "Épuisé",
         "low_stock_pill": "En Rupture",
-        "available_stock": "Stock disponible"
+        "available_stock": "Stock disponible",
+        "barcode": "Code-barres",
+        "generate_barcode": "Générer",
+        "scan_barcode": "Scanner ou saisir un code...",
+        "print_barcode": "Imprimer Code-barres",
+        "barcode_label_title": "Étiquette Code-barres"
     },
     "suppliers": {
         "title": "Fournisseurs",

@@ -8,6 +8,7 @@ const copies = [
   ['node_modules/jspdf/dist/jspdf.umd.min.js', 'jspdf.umd.min.js'],
   ['node_modules/chart.js/dist/chart.umd.min.js', 'chart.umd.min.js'],
   ['node_modules/jspdf-autotable/dist/jspdf.plugin.autotable.js', 'jspdf.plugin.autotable.js'],
+  ['node_modules/jsbarcode/dist/JsBarcode.all.min.js', 'jsbarcode.all.min.js'],
 ];
 
 fs.mkdirSync(vendorDir, { recursive: true });

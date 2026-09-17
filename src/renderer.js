@@ -12,9 +12,9 @@ let idleTimeLimit = 3 * 60 * 1000; // Default 3 mins
 
 // --- Persistence ---
 const saveCart = () => localStorage.setItem('store_cart', JSON.stringify(cart));
-const loadCart = () => { try { const s = localStorage.getItem('store_cart'); if (s) cart = JSON.parse(s); } catch(e) {} };
+const loadCart = () => { try { const s = localStorage.getItem('store_cart'); if (s) cart = JSON.parse(s); } catch (e) { } };
 const saveNotifications = () => localStorage.setItem('store_notifications', JSON.stringify(notifications));
-const loadNotifications = () => { try { const s = localStorage.getItem('store_notifications'); if (s) notifications = JSON.parse(s); } catch(e) {} };
+const loadNotifications = () => { try { const s = localStorage.getItem('store_notifications'); if (s) notifications = JSON.parse(s); } catch (e) { } };
 
 function getJsPDF() {
     const lib = window.jspdf;
@@ -64,6 +64,52 @@ function formatPdfTime(value) {
     return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+// --- Barcode Utilities ---
+function generateBarcodeDataUrl(text, options = {}) {
+    if (!text || typeof window.JsBarcode !== 'function') return null;
+    try {
+        const canvas = document.createElement('canvas');
+        window.JsBarcode(canvas, String(text), {
+            format: options.format || "CODE128",
+            lineColor: options.lineColor || "#000000",
+            width: options.width || 2,
+            height: options.height || 40,
+            displayValue: options.displayValue !== undefined ? options.displayValue : true,
+            fontSize: options.fontSize || 12,
+            font: "monospace",
+            textMargin: 2,
+            margin: options.margin || 8,
+            background: "#ffffff"
+        });
+        return canvas.toDataURL('image/png');
+    } catch (err) {
+        console.error("Barcode generation error:", err);
+        return null;
+    }
+}
+
+function generateRandomBarcodeString() {
+    // Generate a 12-digit EAN-style barcode string starting with 200 (internal store prefix)
+    const randomDigits = Math.floor(100000000 + Math.random() * 900000000).toString();
+    return `200${randomDigits}`;
+}
+
+function playScanBeep() {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1400, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.08);
+    } catch (e) { }
+}
+
 const EMPTY_ANALYTICS = {
     growth: { current: 0, previous: 0 },
     topProducts: [],
@@ -82,7 +128,7 @@ async function init() {
         document.documentElement.setAttribute('data-theme', currentSettings.theme);
 
         currentLocale = await window.electronAPI.getLocale(currentSettings.language) || {};
-        
+
         loadCart();
         loadNotifications();
 
@@ -98,7 +144,7 @@ async function init() {
             if (!status.isActivated || status.isExpired) {
                 step1.style.display = 'block';
                 step2.style.display = 'none';
-                
+
                 if (status.isExpired) {
                     const title = step1.querySelector('h1');
                     const msg = step1.querySelector('p');
@@ -190,7 +236,7 @@ function updateLicenseDisplay(status) {
 
 function setupIdleLogout() {
     if (window.idleListenersAdded) return;
-    
+
     const resetTimer = () => {
         if (idleTimer) clearTimeout(idleTimer);
         if (currentUser) {
@@ -273,15 +319,14 @@ function showScreen(id) {
         if (el) el.style.display = (s === id) ? 'flex' : 'none';
     });
 
-    if (id === 'setup-screen' || id === 'login-screen') {
-        const container = id === 'setup-screen' ? document.getElementById('setup-step-1') : document.querySelector('.login-container');
+    if (id === 'setup-screen') {
+        const container = document.getElementById('setup-step-1');
         if (container && !container.querySelector('.support-card')) {
             const support = document.createElement('div');
             support.className = 'support-card mt-6 pt-4';
             support.style = 'border-top: 1px dashed var(--border); text-align: center;';
             support.innerHTML = `
                 <p class="text-muted mb-4" style="font-size: 0.85rem; font-weight: 700; letter-spacing: 1px;">CONTACT SUPPORT</p>
-
                 <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 15px; background: var(--bg-main); padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border); width: 100%; max-width: 280px;">
                         <div style="min-width: 32px; height: 32px; background: #ff7900; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: white; font-size: 0.5rem;">ORANGE</div>
@@ -291,15 +336,7 @@ function showScreen(id) {
                         <div style="min-width: 32px; height: 32px; background: #ffcc00; border: 2px solid #004f9f; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #004f9f; font-size: 0.6rem;">MTN</div>
                         <a href="tel:+237650566676" style="text-decoration: none; color: var(--text-main); font-weight: 600; font-family: 'Outfit'; font-size: 0.95rem;">+237 650 566 676</a>
                     </div>
-                    <div style="display: flex; justify-content: center; gap: 20px; margin-top: 8px;">
-                        <a href="https://wa.me/237655520270" target="_blank" title="WhatsApp" style="background: #25d366; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);"></a>
-
-                        <a href="https://www.facebook.com/profile.php?id=61589430943584" target="_blank" title="Facebook" style="background: #1877f2; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: bold; font-family: sans-serif; box-shadow: 0 4px 10px rgba(24, 119, 242, 0.3);">f</a>
-                        <a href="mailto:storemanagersupport@gmail.com" title="Email" style="background: var(--bg-sidebar); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);"></a>
-
-                    </div>
                 </div>
-                <div class="mt-4 text-muted" style="font-size: 0.75rem; font-weight: 500;">storemanagersupport@gmail.com</div>
             `;
             container.appendChild(support);
         }
@@ -307,11 +344,6 @@ function showScreen(id) {
 
     // Auto-focus the password field when login screen appears
     if (id === 'login-screen') {
-        const label = document.getElementById('label-password');
-        const btn = document.getElementById('btn-login');
-        if (label) label.textContent = currentLocale.login?.label || "Code d'Accès";
-        if (btn) btn.textContent = currentLocale.login?.button || "DÉVERROUILLER";
-
         setTimeout(() => {
             const passInput = document.getElementById('password');
             if (passInput) {
@@ -384,38 +416,83 @@ async function renderSales() {
     await renderPOS();
 }
 
+let currentPOSCategory = 'ALL';
+let currentPOSSearch = '';
+
 async function renderPOS() {
     allProducts = await window.electronAPI.getProducts() || [];
+    currentPOSCategory = 'ALL';
+    currentPOSSearch = '';
     const content = document.getElementById('sales-content');
     if (!content) return;
+
+    // Extract unique categories from products
+    const categoriesSet = new Set();
+    allProducts.forEach(p => {
+        if (p.category_name && p.category_name.trim()) {
+            categoriesSet.add(p.category_name.trim());
+        }
+    });
+    const categories = Array.from(categoriesSet).sort();
+
+    const categoryPillsHtml = `
+        <div class="category-pills-bar" id="pos-category-pills">
+            <button class="category-pill active" onclick="filterPOSByCategory('ALL', this)">${currentLocale.common?.all || 'Tous'}</button>
+            ${categories.map(c => `<button class="category-pill" onclick="filterPOSByCategory('${c.replace(/'/g, "\\'")}', this)">${c}</button>`).join('')}
+        </div>
+    `;
+
     content.innerHTML = `
         <div class="sales-layout animate-fade-in">
             <div class="products-section card">
-                <div class="header-tools mb-4"><input type="text" id="pos-search" placeholder="${currentLocale.sales.search}" class="search-input" oninput="filterPOS(this.value)"></div>
-
+                <div class="header-tools mb-3" style="display: flex; gap: 8px; align-items: center;">
+                    <div style="position: relative; flex: 1;">
+                        <input type="text" id="pos-search" placeholder="${currentLocale.inventory?.scan_barcode || currentLocale.sales?.search || 'Scanner ou rechercher un produit...'}" class="search-input" style="width: 100%; padding-left: 36px;" oninput="filterPOSBySearch(this.value)" onkeydown="handlePOSSearchKeyDown(event)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-tertiary); pointer-events: none;">
+                            <path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/>
+                        </svg>
+                    </div>
+                </div>
+                ${categoryPillsHtml}
                 <div class="products-grid" id="pos-grid"></div>
             </div>
             <div class="cart-section card">
-                <h3>${currentLocale.sales.cart}</h3><div id="cart-list" class="cart-items"></div>
-                <div class="cart-total">${currentLocale.sales.total}: <span id="cart-total-value">0 ${currentSettings.currency || 'XAF'}</span></div>
-                <button id="btn-checkout" class="btn btn-primary w-full" onclick="checkout()" disabled>${currentLocale.sales.checkout}</button>
+                <h3>${currentLocale.sales?.cart || 'Panier'}</h3>
+                <div id="cart-list" class="cart-items"></div>
+                <div class="cart-total">${currentLocale.sales?.total || 'Total'}: <span id="cart-total-value">0 ${currentSettings.currency || 'XAF'}</span></div>
+                <button id="btn-checkout" class="btn btn-primary w-full" onclick="checkout()" disabled>${currentLocale.sales?.checkout || 'Valider la Vente'}</button>
             </div>
         </div>`;
     displayProducts(allProducts);
     updateCartUI();
-    updateNotifUI(); // Also ensure Notif UI is refreshed on POS load if needed
+    updateNotifUI();
 
+    setTimeout(() => {
+        const searchInput = document.getElementById('pos-search');
+        if (searchInput) searchInput.focus();
+    }, 50);
 }
 
 function displayProducts(products) {
     const grid = document.getElementById('pos-grid');
     if (!grid) return;
     grid.innerHTML = '';
+    if (!products || products.length === 0) {
+        grid.innerHTML = `<div class="text-muted text-center py-8 col-span-2" style="grid-column: 1 / -1;">Aucun produit trouvé</div>`;
+        return;
+    }
     products.forEach(p => {
         const card = document.createElement('div');
         card.className = 'product-card';
         card.style.cursor = 'pointer';
-        card.innerHTML = `<h3>${p.name}</h3><p>${p.selling_price} ${currentSettings.currency || 'XAF'}</p><small>Stock: ${p.quantity}</small>`;
+        card.innerHTML = `
+            <h3>${p.name}</h3>
+            <p class="product-price">${(p.selling_price || 0).toLocaleString()} ${currentSettings.currency || 'XAF'}</p>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.8rem;">
+                <small class="product-stock" style="color: ${p.quantity === 0 ? 'var(--danger)' : 'inherit'}; font-weight: 500;">Stock: ${p.quantity}</small>
+                ${p.barcode ? `<span style="font-family: monospace; color: var(--text-tertiary); background: var(--bg-hover); padding: 1px 5px; border-radius: 4px; font-size: 0.72rem;">#${p.barcode}</span>` : ''}
+            </div>
+        `;
 
         // Left Click: Add 1
         card.addEventListener('click', () => addToCart(p, 1));
@@ -432,17 +509,80 @@ function displayProducts(products) {
     });
 }
 
-window.filterPOS = (val) => {
-    const filtered = allProducts.filter(p => p.name.toLowerCase().includes(val.toLowerCase()));
-    displayProducts(filtered);
+window.filterPOSByCategory = (cat, btn) => {
+    currentPOSCategory = cat;
+    const pills = document.querySelectorAll('#pos-category-pills .category-pill');
+    pills.forEach(p => p.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyPOSFilters();
 };
+
+window.filterPOSBySearch = (val) => {
+    currentPOSSearch = val;
+    applyPOSFilters();
+};
+
+window.handlePOSSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = (e.target.value || '').trim();
+        if (!val) return;
+
+        // 1. Exact barcode match
+        let match = allProducts.find(p => p.barcode && p.barcode.toLowerCase() === val.toLowerCase());
+        // 2. Exact ID match
+        if (!match && /^\d+$/.test(val)) {
+            match = allProducts.find(p => p.id === parseInt(val, 10));
+        }
+        // 3. Exact Name match
+        if (!match) {
+            match = allProducts.find(p => p.name && p.name.toLowerCase() === val.toLowerCase());
+        }
+        // 4. Single filtered result match
+        if (!match) {
+            const q = val.toLowerCase();
+            const filtered = allProducts.filter(p => {
+                const matchesCategory = (currentPOSCategory === 'ALL') || (p.category_name === currentPOSCategory);
+                const matchesSearch = (p.name && p.name.toLowerCase().includes(q)) || (p.barcode && p.barcode.toLowerCase().includes(q));
+                return matchesCategory && matchesSearch;
+            });
+            if (filtered.length === 1) {
+                match = filtered[0];
+            }
+        }
+
+        if (match) {
+            addToCart(match, 1);
+            playScanBeep();
+            showToast(`${currentLocale.sales?.barcode_scanned || 'Produit ajouté :'} ${match.name}`, 'success');
+            e.target.value = '';
+            currentPOSSearch = '';
+            applyPOSFilters();
+        } else {
+            showToast(`${currentLocale.sales?.barcode_not_found || 'Aucun produit trouvé :'} ${val}`, 'warning');
+        }
+    }
+};
+
+window.filterPOS = window.filterPOSBySearch;
+
+function applyPOSFilters() {
+    const q = (currentPOSSearch || '').toLowerCase().trim();
+    const filtered = allProducts.filter(p => {
+        const matchesCategory = (currentPOSCategory === 'ALL') || (p.category_name === currentPOSCategory);
+        const matchesSearch = !q || 
+            (p.name && p.name.toLowerCase().includes(q)) ||
+            (p.barcode && p.barcode.toLowerCase().includes(q));
+        return matchesCategory && matchesSearch;
+    });
+    displayProducts(filtered);
+}
 
 window.addToCart = (p, n = 1) => {
     const existing = cart.find(i => i.id === p.id);
     const currentQty = existing ? existing.qty : 0;
     if (currentQty + n > p.quantity) {
-        alert(`${currentLocale.sales.low_stock_error}: ${p.quantity}`);
-
+        showToast(`${currentLocale.sales?.low_stock_error || 'Stock insuffisant'}: ${p.quantity}`, 'warning');
         return;
     }
     if (existing) existing.qty += n;
@@ -451,13 +591,51 @@ window.addToCart = (p, n = 1) => {
     updateCartUI();
 };
 
+window.adjustCartQty = (id, delta) => {
+    const item = cart.find(i => i.id === id);
+    if (!item) return;
+    const newQty = item.qty + delta;
+    if (newQty <= 0) {
+        removeFromCart(id);
+        return;
+    }
+    const product = allProducts.find(p => p.id === id) || item;
+    if (product && newQty > product.quantity) {
+        showToast(`${currentLocale.sales?.low_stock_error || 'Stock insuffisant'}: ${product.quantity}`, 'warning');
+        return;
+    }
+    item.qty = newQty;
+    saveCart();
+    updateCartUI();
+};
+
 window.updateCartUI = () => {
     const list = document.getElementById('cart-list');
     if (!list) return;
-    list.innerHTML = cart.length ? cart.map(i => `<div class="cart-item"><div class="cart-item-info"><strong>${i.name}</strong><br><small>${i.qty} x ${i.selling_price}</small></div><div class="cart-item-price">${(i.qty * i.selling_price).toLocaleString()}</div><button class="btn-icon" onclick="removeFromCart(${i.id})">DELETE</button></div>`).join('') : `<p class="text-muted text-center py-8">${currentLocale.sales.empty_cart}</p>`;
-    const total = cart.reduce((s, i) => s + (i.qty * i.selling_price), 0);
     const cur = currentSettings.currency || 'XAF';
-    document.getElementById('cart-total-value').textContent = total.toLocaleString() + ' ' + cur;
+    if (!cart.length) {
+        list.innerHTML = `<p class="text-muted text-center py-8">${currentLocale.sales?.empty_cart || 'Le panier est vide'}</p>`;
+        document.getElementById('cart-total-value').textContent = `0 ${cur}`;
+        document.getElementById('btn-checkout').disabled = true;
+        return;
+    }
+    list.innerHTML = cart.map(i => `
+        <div class="cart-item">
+            <div class="cart-item-info">
+                <strong>${i.name}</strong>
+                <small>${(i.selling_price || 0).toLocaleString()} ${cur}</small>
+            </div>
+            <div class="cart-qty-control">
+                <button class="qty-btn" onclick="adjustCartQty(${i.id}, -1)" title="Diminuer">-</button>
+                <span class="qty-count">${i.qty}</span>
+                <button class="qty-btn" onclick="adjustCartQty(${i.id}, 1)" title="Augmenter">+</button>
+            </div>
+            <div class="cart-item-price">${((i.qty || 1) * (i.selling_price || 0)).toLocaleString()} ${cur}</div>
+            <button class="cart-remove-btn" onclick="removeFromCart(${i.id})" title="${currentLocale.common?.delete || 'Supprimer'}">✕</button>
+        </div>
+    `).join('');
+    const total = cart.reduce((s, i) => s + (i.qty * i.selling_price), 0);
+    document.getElementById('cart-total-value').textContent = `${total.toLocaleString()} ${cur}`;
     document.getElementById('btn-checkout').disabled = cart.length === 0;
 };
 
@@ -530,110 +708,644 @@ async function generateAndSaveReceipt(id, preData = null) {
         if (!data || !data.sale) {
             console.error("Sale data load failure for ID:", id, "Data:", data);
             alert("Error: Cannot load sale data #" + id);
-
             return null;
         }
-        const doc = createPdfDoc({ unit: 'mm', format: [80, 150] });
 
-        doc.setFontSize(14);
+        const items = data.items || [];
+        const headerHeight = 35;
+        const itemRowHeight = 9.5;
+        const footerHeight = 65; // increased to accommodate barcode
+        const totalHeight = Math.max(135, headerHeight + (items.length * itemRowHeight) + footerHeight);
+
+        const doc = createPdfDoc({ unit: 'mm', format: [80, totalHeight] });
+
+        doc.setFontSize(13);
+        doc.setFont('Helvetica', 'bold');
         doc.text(currentSettings.name || 'Store', 40, 10, { align: 'center' });
+        doc.setFont('Helvetica', 'normal');
         doc.setFontSize(8);
-        doc.text(`${currentLocale.receipt.ticket || 'Ticket'} #${id}`, 10, 20);
+        doc.text(`${currentLocale.receipt?.ticket || 'Ticket'} #${id}`, 10, 18);
         const saleDate = data.sale && data.sale.sale_date ? formatPdfDateTime(data.sale.sale_date) : 'N/A';
-        doc.text(`${currentLocale.receipt.date || 'Date'}: ${saleDate}`, 10, 24);
-        doc.line(10, 28, 70, 28);
+        doc.text(`${currentLocale.receipt?.date || 'Date'}: ${saleDate}`, 10, 23);
+        doc.line(10, 27, 70, 27);
 
-        let y = 35;
-        (data.items || []).forEach(i => {
-            doc.text(`${i.product_name || (currentLocale.receipt.unknown || 'Unknown')}`, 10, y);
+        let y = 33;
+        items.forEach(i => {
+            const rawName = i.product_name || (currentLocale.receipt?.unknown || 'Unknown');
+            const name = rawName.length > 30 ? rawName.substring(0, 28) + '..' : rawName;
+            doc.setFont('Helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.text(name, 10, y);
+            doc.setFont('Helvetica', 'normal');
             doc.text(`${i.quantity || 0} x ${formatPdfNumber(i.unit_price || 0)}`, 10, y + 4);
             doc.text(formatPdfNumber(i.subtotal || 0), 70, y + 4, { align: 'right' });
-            y += 10;
+            y += itemRowHeight;
         });
 
         doc.line(10, y, 70, y);
+        y += 6;
         doc.setFontSize(10);
+        doc.setFont('Helvetica', 'bold');
         const totalAmt = data.sale ? data.sale.total_amount : 0;
-        doc.text(`${currentLocale.receipt.total || 'TOTAL'}: ${formatPdfAmount(totalAmt)}`, 70, y + 8, { align: 'right' });
+        doc.text(`${currentLocale.receipt?.total || 'TOTAL'}: ${formatPdfAmount(totalAmt)}`, 70, y, { align: 'right' });
+
+        y += 7;
+        doc.setFontSize(8);
+        doc.setFont('Helvetica', 'normal');
+        const cashier = data.sale && data.sale.cashier_name ? data.sale.cashier_name : 'Admin';
+        doc.text(`${currentLocale.receipt?.sold_by || 'Vendu par'}: ${cashier}`, 10, y);
+
+        // Barcode for Receipt (Ticket ID)
+        const receiptCode = `TKT-${String(id).padStart(6, '0')}`;
+        const barcodeDataUrl = generateBarcodeDataUrl(receiptCode, {
+            width: 2,
+            height: 35,
+            fontSize: 9,
+            displayValue: true
+        });
+        if (barcodeDataUrl) {
+            y += 3;
+            // 80mm width paper, barcode width = 50mm -> x = 15mm
+            doc.addImage(barcodeDataUrl, 'PNG', 15, y, 50, 15);
+            y += 18;
+        } else {
+            y += 6;
+        }
 
         doc.setFontSize(8);
-        const cashier = data.sale && data.sale.cashier_name ? data.sale.cashier_name : 'Admin';
-        doc.text(`${currentLocale.receipt.sold_by || 'Sold by'}: ${cashier}`, 10, y + 15);
-
-        doc.setFontSize(9);
-        doc.text(`${currentLocale.receipt.thanks || 'Thanks'}`, 40, y + 25, { align: 'center' });
+        doc.setFont('Helvetica', 'normal');
+        doc.text(`${currentLocale.receipt?.thanks || 'Merci de votre visite chez'}`, 40, y, { align: 'center' });
+        y += 5;
         doc.setFont('Helvetica', 'bold');
-        doc.text(`${currentSettings.name || 'Store'}!`, 40, y + 30, { align: 'center' });
+        doc.text(`${currentSettings.name || 'Store'}!`, 40, y, { align: 'center' });
 
         return await window.electronAPI.saveReceipt(id, pdfOutputBuffer(doc));
     } catch (e) {
-        alert(currentLocale.sales.pdf_error || "PDF Error: " + e.message);
+        alert(currentLocale.sales?.pdf_error || "PDF Error: " + e.message);
         return null;
     }
 }
 
 // --- Basic Renders ---
+// --- Basic Renders ---
+let inventoryFilterState = {
+    search: '',
+    category: 'ALL',
+    status: 'ALL',
+    sortField: 'name',
+    sortAsc: true,
+    page: 1,
+    pageSize: 50,
+    selectedIds: new Set()
+};
+
 async function renderInventory() {
-    const products = await window.electronAPI.getProducts() || [];
+    allProducts = await window.electronAPI.getProducts() || [];
     const isMaster = currentUser?.role === 'master';
+
+    // Unique categories from products
+    const categoriesSet = new Set();
+    allProducts.forEach(p => {
+        if (p.category_name && p.category_name.trim()) {
+            categoriesSet.add(p.category_name.trim());
+        }
+    });
+    const categories = Array.from(categoriesSet).sort();
+
+    // Calculate Real-Time KPI Metrics
+    const totalCount = allProducts.length;
+    const inStockCount = allProducts.filter(p => p.quantity > (p.low_stock_threshold || 0)).length;
+    const lowStockCount = allProducts.filter(p => p.quantity > 0 && p.quantity <= (p.low_stock_threshold || 0)).length;
+    const outOfStockCount = allProducts.filter(p => p.quantity === 0).length;
+    const totalStockValue = allProducts.reduce((acc, p) => acc + ((p.quantity || 0) * (p.selling_price || 0)), 0);
+    const currency = currentSettings.currency || 'XAF';
+
     document.getElementById('view-container').innerHTML = `
-        <div class="inventory-view animate-fade-in">
-            <div class="header-tools">
-                <input type="text" placeholder="${currentLocale.inventory.search || 'Search...'}" class="search-input" oninput="filterInventory(this.value)">
-                ${isMaster ? `<button onclick="showProductModal()" class="btn btn-primary">+ ${currentLocale.inventory.add}</button>` : ''}
+        <div class="inventory-page animate-fade-in">
+            <!-- Top Banner & KPI Cards -->
+            <div class="inventory-top-banner">
+                <div class="inventory-heading">
+                    <div class="inventory-heading-icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m7.5 4.27 9 5.15"></path>
+                            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                            <path d="m3.3 7 8.7 5 8.7-5"></path>
+                            <path d="M12 22V12"></path>
+                        </svg>
+                    </div>
+                    <div class="inventory-heading-text">
+                        <h1>${currentLocale.inventory?.title || 'Inventaire'}</h1>
+                        <p>Gérez votre stock de produits en temps réel.</p>
+                    </div>
+                </div>
+
+                <div class="kpi-cards-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon-box kpi-icon-blue">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect width="8" height="8" x="3" y="3" rx="2"></rect>
+                                <path d="m7 11 4-4-4-4"></path>
+                                <rect width="8" height="8" x="13" y="13" rx="2"></rect>
+                            </svg>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-label">Total produits</span>
+                            <span class="kpi-value">${totalCount}</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-icon-box kpi-icon-green">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                                <polyline points="9 12 11 14 15 10"></polyline>
+                            </svg>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-label">En stock</span>
+                            <span class="kpi-value">${inStockCount}</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-icon-box kpi-icon-red">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="8" x2="12" y2="12"></line>
+                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                            </svg>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-label">Rupture de stock</span>
+                            <span class="kpi-value">${outOfStockCount}</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-icon-box kpi-icon-purple">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="2" x2="12" y2="22"></line>
+                                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                            </svg>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-label">Valeur du stock</span>
+                            <span class="kpi-value">${totalStockValue.toLocaleString('fr-FR')} ${currency}</span>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="card mt-4 overflow-hidden">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>${currentLocale.inventory.name}</th>
-                            <th>${currentLocale.inventory.category}</th>
-                            <th>${currentLocale.inventory.price}</th>
-                            <th>${currentLocale.inventory.stock}</th>
-                            <th>${currentLocale.inventory.threshold}</th>
-                            ${isMaster ? `<th>${currentLocale.inventory.actions}</th>` : ''}
-                        </tr>
-                    </thead>
-                    <tbody id="inventory-tbody">
-                        ${renderInventoryRows(products, isMaster)}
-                    </tbody>
-                </table>
+
+            <!-- Toolbar / Search / Filters -->
+            <div class="inventory-toolbar">
+                <div class="toolbar-left">
+                    <div class="toolbar-search">
+                        <svg class="toolbar-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="text" id="inventory-search" placeholder="Rechercher un produit, une catégorie ou un code..." class="toolbar-search-input" value="${inventoryFilterState.search}" oninput="handleInventorySearch(this.value)">
+                    </div>
+
+                    <select id="inventory-category-select" class="toolbar-select" onchange="handleCategoryFilter(this.value)">
+                        <option value="ALL">Toutes les catégories</option>
+                        ${categories.map(c => `<option value="${c}" ${inventoryFilterState.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                    </select>
+
+                    <select id="inventory-status-select" class="toolbar-select" onchange="handleStatusFilter(this.value)">
+                        <option value="ALL" ${inventoryFilterState.status === 'ALL' ? 'selected' : ''}>Tous les statuts</option>
+                        <option value="IN_STOCK" ${inventoryFilterState.status === 'IN_STOCK' ? 'selected' : ''}>En stock</option>
+                        <option value="LOW_STOCK" ${inventoryFilterState.status === 'LOW_STOCK' ? 'selected' : ''}>Stock faible</option>
+                        <option value="OUT_OF_STOCK" ${inventoryFilterState.status === 'OUT_OF_STOCK' ? 'selected' : ''}>Rupture de stock</option>
+                    </select>
+
+                    <button class="btn-filter-toggle" onclick="resetInventoryFilters()" title="Réinitialiser les filtres">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                        <span>Filtres</span>
+                    </button>
+                </div>
+
+                <div class="toolbar-right">
+                    ${isMaster ? `
+                        <button onclick="handleImportInventory()" id="btn-import-inventory" class="btn btn-secondary" style="border-radius: 12px;" title="Importer CSV ou PDF">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            Importer
+                        </button>
+                        <button onclick="showProductModal()" class="btn-add-product">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            <span>Nouveau produit</span>
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="store-table-card">
+                <div class="table-responsive">
+                    <table class="store-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px;" class="text-center">
+                                    <input type="checkbox" id="inventory-select-all" class="custom-checkbox" onchange="toggleSelectAllProducts(this.checked)">
+                                </th>
+                                <th class="th-sortable" onclick="sortInventoryBy('name')">
+                                    Nom du produit <span class="sort-icon">⇅</span>
+                                </th>
+                                <th class="th-sortable" onclick="sortInventoryBy('category')">
+                                    Catégorie <span class="sort-icon">⇅</span>
+                                </th>
+                                <th class="th-sortable text-right" onclick="sortInventoryBy('price')">
+                                    Prix de vente <span class="sort-icon">⇅</span>
+                                </th>
+                                <th class="th-sortable text-right" onclick="sortInventoryBy('stock')">
+                                    Stock <span class="sort-icon">⇅</span>
+                                </th>
+                                <th class="th-sortable text-right" onclick="sortInventoryBy('threshold')">
+                                    Alerte stock bas <span class="sort-icon">⇅</span>
+                                </th>
+                                <th class="th-sortable text-center" onclick="sortInventoryBy('status')">
+                                    Statut <span class="sort-icon">⇅</span>
+                                </th>
+                                <th class="text-right" style="width: 90px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-tbody">
+                            <!-- Injected by filterInventory -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="table-footer-bar" id="inventory-pagination-footer">
+                    <!-- Injected by filterInventory -->
+                </div>
             </div>
         </div>`;
+
+    updateInventoryTableDisplay();
 }
 
-function renderInventoryRows(products, isMaster) {
-    return products.map(p => {
-        let statusText = currentLocale.inventory.in_stock;
-        let statusClass = 'status-ok';
+function getFilteredAndSortedProducts() {
+    const { search, category, status, sortField, sortAsc } = inventoryFilterState;
+    const searchLower = (search || '').toLowerCase().trim();
 
-        if (p.quantity === 0) {
-            statusText = currentLocale.inventory.out_of_stock;
-            statusClass = 'status-depleted';
-        } else if (p.quantity <= p.low_stock_threshold) {
-            statusText = currentLocale.inventory.low_stock_pill;
-            statusClass = 'status-low';
+    let list = allProducts.filter(p => {
+        const matchesSearch = !searchLower ||
+            (p.name && p.name.toLowerCase().includes(searchLower)) ||
+            (p.category_name && p.category_name.toLowerCase().includes(searchLower)) ||
+            (p.barcode && p.barcode.toLowerCase().includes(searchLower));
+
+        const matchesCat = (category === 'ALL') || (p.category_name === category);
+
+        let matchesStatus = true;
+        if (status === 'IN_STOCK') {
+            matchesStatus = (p.quantity > (p.low_stock_threshold || 0));
+        } else if (status === 'LOW_STOCK') {
+            matchesStatus = (p.quantity > 0 && p.quantity <= (p.low_stock_threshold || 0));
+        } else if (status === 'OUT_OF_STOCK') {
+            matchesStatus = (p.quantity === 0);
         }
 
-        return `
-        <tr>
-            <td><strong>${p.name}</strong></td>
-            <td><span class="badge badge-outline">${p.category_name || 'General'}</span></td>
-            <td>${p.selling_price.toLocaleString()} ${currentSettings.currency || 'XAF'}</td>
-            <td>${p.quantity}</td>
-            <td><span class="status-pill ${statusClass}">${statusText}</span></td>
-            ${isMaster ? `<td>
-                <button onclick="showProductModal(${p.id})" class="btn-icon" title="${currentLocale.common.edit}">EDIT</button>
-                <button onclick="deleteProduct(${p.id})" class="btn-icon" title="${currentLocale.common.delete}" style="color: #ef4444;">DELETE</button>
-            </td>` : ''}
-        </tr>`;
-    }).join('');
+        return matchesSearch && matchesCat && matchesStatus;
+    });
+
+    list.sort((a, b) => {
+        let valA, valB;
+        if (sortField === 'name') {
+            valA = (a.name || '').toLowerCase();
+            valB = (b.name || '').toLowerCase();
+            return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        } else if (sortField === 'category') {
+            valA = (a.category_name || '').toLowerCase();
+            valB = (b.category_name || '').toLowerCase();
+            return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        } else if (sortField === 'price') {
+            valA = a.selling_price || 0;
+            valB = b.selling_price || 0;
+            return sortAsc ? valA - valB : valB - valA;
+        } else if (sortField === 'stock') {
+            valA = a.quantity || 0;
+            valB = b.quantity || 0;
+            return sortAsc ? valA - valB : valB - valA;
+        } else if (sortField === 'threshold') {
+            valA = a.low_stock_threshold || 0;
+            valB = b.low_stock_threshold || 0;
+            return sortAsc ? valA - valB : valB - valA;
+        } else if (sortField === 'status') {
+            const getStatusScore = (p) => p.quantity === 0 ? 0 : (p.quantity <= (p.low_stock_threshold || 0) ? 1 : 2);
+            return sortAsc ? getStatusScore(a) - getStatusScore(b) : getStatusScore(b) - getStatusScore(a);
+        }
+        return 0;
+    });
+
+    return list;
 }
 
-window.filterInventory = (val) => {
-    const filtered = allProducts.filter(p => p.name.toLowerCase().includes(val.toLowerCase()));
+function updateInventoryTableDisplay() {
     const tbody = document.getElementById('inventory-tbody');
-    if (tbody) tbody.innerHTML = renderInventoryRows(filtered, currentUser?.role === 'master');
+    const footer = document.getElementById('inventory-pagination-footer');
+    if (!tbody) return;
+
+    const filtered = getFilteredAndSortedProducts();
+    const isMaster = currentUser?.role === 'master';
+    const currency = currentSettings.currency || 'XAF';
+
+    const pageSize = inventoryFilterState.pageSize || 50;
+    const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+    if (inventoryFilterState.page > totalPages) inventoryFilterState.page = 1;
+    const currentPage = inventoryFilterState.page || 1;
+
+    const startIdx = (currentPage - 1) * pageSize;
+    const endIdx = Math.min(startIdx + pageSize, filtered.length);
+    const pageItems = filtered.slice(startIdx, endIdx);
+
+    if (pageItems.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="text-center" style="padding: 3rem; color: #94a3b8;">
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <span>Aucun produit ne correspond aux filtres sélectionnés.</span>
+                    </div>
+                </td>
+            </tr>`;
+    } else {
+        tbody.innerHTML = pageItems.map(p => {
+            const isSelected = inventoryFilterState.selectedIds.has(p.id);
+
+            // Correct stock status logic
+            let statusText = 'En stock';
+            let statusClass = 'status-in-stock';
+
+            if (p.quantity === 0) {
+                statusText = 'Rupture de stock';
+                statusClass = 'status-out-of-stock';
+            } else if (p.quantity <= (p.low_stock_threshold || 0)) {
+                statusText = 'Stock faible';
+                statusClass = 'status-low-stock';
+            }
+
+            return `
+            <tr id="product-row-${p.id}">
+                <td class="text-center">
+                    <input type="checkbox" class="custom-checkbox product-checkbox" data-id="${p.id}" ${isSelected ? 'checked' : ''} onchange="toggleSelectProduct(${p.id}, this.checked)">
+                </td>
+                <td class="product-name-cell">
+                    <strong>${p.name}</strong>
+                    ${p.barcode ? `
+                        <div style="display: flex; align-items: center; gap: 4px; margin-top: 3px;">
+                            <span style="font-family: monospace; font-size: 0.72rem; color: var(--text-tertiary); background: var(--bg-hover); padding: 1px 5px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px;">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg>
+                                ${p.barcode}
+                            </span>
+                        </div>` : ''}
+                </td>
+                <td>
+                    <span class="category-pill-badge">${p.category_name || 'Épicerie'}</span>
+                </td>
+                <td class="text-right" style="font-weight: 500;">
+                    ${(p.selling_price || 0).toLocaleString('fr-FR')} ${currency}
+                </td>
+                <td class="text-right" style="font-weight: 600; color: ${p.quantity === 0 ? 'var(--danger)' : 'inherit'};">
+                    ${p.quantity}
+                </td>
+                <td class="text-right" style="color: var(--text-muted);">
+                    ${p.low_stock_threshold || 0}
+                </td>
+                <td class="text-center">
+                    <span class="status-pill ${statusClass}">
+                        <span class="status-dot"></span>
+                        ${statusText}
+                    </span>
+                </td>
+                <td class="action-cell">
+                    <button class="btn-action-trigger" onclick="toggleProductActionMenu(event, ${p.id})" title="Actions">
+                        •••
+                    </button>
+                    <div id="product-menu-${p.id}" class="table-action-menu" style="display: none;">
+                        <button class="table-action-item" onclick="closeAllActionMenus(); printProductBarcodeLabel(${p.id})">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/>
+                            </svg>
+                            ${currentLocale.inventory?.print_barcode || 'Code-barres'}
+                        </button>
+                        ${isMaster ? `
+                            <button class="table-action-item" onclick="closeAllActionMenus(); showProductModal(${p.id})">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                                </svg>
+                                Modifier
+                            </button>
+                            <button class="table-action-item" onclick="closeAllActionMenus(); showStockAdjustModal(${p.id}, '${(p.name || '').replace(/'/g, "\\'")}', ${p.quantity})">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                Ajuster stock
+                            </button>
+                            <button class="table-action-item text-danger" onclick="closeAllActionMenus(); deleteProduct(${p.id})">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 6h18"></path>
+                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                                </svg>
+                                Supprimer
+                            </button>
+                        ` : `
+                            <button class="table-action-item" onclick="closeAllActionMenus(); showProductModal(${p.id})">
+                                Détails
+                            </button>
+                        `}
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    // Render Pagination Controls
+    if (footer) {
+        const startDisplay = filtered.length === 0 ? 0 : startIdx + 1;
+        const endDisplay = endIdx;
+
+        let pageButtonsHtml = '';
+        for (let i = 1; i <= totalPages; i++) {
+            pageButtonsHtml += `
+                <button class="btn-pagination ${i === currentPage ? 'active' : ''}" onclick="goToInventoryPage(${i})">
+                    ${i}
+                </button>`;
+        }
+
+        footer.innerHTML = `
+            <div class="table-footer-text">
+                Affichage de ${startDisplay} à ${endDisplay} sur ${filtered.length} produits
+            </div>
+            <div class="pagination-controls">
+                <button class="btn-pagination" ${currentPage === 1 ? 'disabled' : ''} onclick="goToInventoryPage(${currentPage - 1})">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                ${pageButtonsHtml}
+                <button class="btn-pagination" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} onclick="goToInventoryPage(${currentPage + 1})">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>`;
+    }
+}
+
+// Global Handlers for Inventory
+window.handleInventorySearch = (val) => {
+    inventoryFilterState.search = val;
+    inventoryFilterState.page = 1;
+    updateInventoryTableDisplay();
+};
+
+window.handleCategoryFilter = (cat) => {
+    inventoryFilterState.category = cat;
+    inventoryFilterState.page = 1;
+    updateInventoryTableDisplay();
+};
+
+window.handleStatusFilter = (status) => {
+    inventoryFilterState.status = status;
+    inventoryFilterState.page = 1;
+    updateInventoryTableDisplay();
+};
+
+window.resetInventoryFilters = () => {
+    inventoryFilterState.search = '';
+    inventoryFilterState.category = 'ALL';
+    inventoryFilterState.status = 'ALL';
+    inventoryFilterState.page = 1;
+    const searchInput = document.getElementById('inventory-search');
+    const catSelect = document.getElementById('inventory-category-select');
+    const statusSelect = document.getElementById('inventory-status-select');
+    if (searchInput) searchInput.value = '';
+    if (catSelect) catSelect.value = 'ALL';
+    if (statusSelect) statusSelect.value = 'ALL';
+    updateInventoryTableDisplay();
+};
+
+window.sortInventoryBy = (field) => {
+    if (inventoryFilterState.sortField === field) {
+        inventoryFilterState.sortAsc = !inventoryFilterState.sortAsc;
+    } else {
+        inventoryFilterState.sortField = field;
+        inventoryFilterState.sortAsc = true;
+    }
+    updateInventoryTableDisplay();
+};
+
+window.goToInventoryPage = (page) => {
+    inventoryFilterState.page = page;
+    updateInventoryTableDisplay();
+};
+
+window.toggleSelectAllProducts = (checked) => {
+    const checkboxes = document.querySelectorAll('.product-checkbox');
+    checkboxes.forEach(cb => {
+        cb.checked = checked;
+        const id = parseInt(cb.dataset.id);
+        if (checked) inventoryFilterState.selectedIds.add(id);
+        else inventoryFilterState.selectedIds.delete(id);
+    });
+};
+
+window.toggleSelectProduct = (id, checked) => {
+    if (checked) inventoryFilterState.selectedIds.add(id);
+    else inventoryFilterState.selectedIds.delete(id);
+};
+
+window.toggleProductActionMenu = (event, id) => {
+    event.stopPropagation();
+    const menu = document.getElementById(`product-menu-${id}`);
+    const isVisible = menu && menu.style.display === 'flex';
+    closeAllActionMenus();
+    if (menu && !isVisible) {
+        menu.style.display = 'flex';
+    }
+};
+
+window.closeAllActionMenus = () => {
+    document.querySelectorAll('.table-action-menu').forEach(m => m.style.display = 'none');
+};
+
+document.addEventListener('click', () => {
+    window.closeAllActionMenus();
+});
+
+window.handleGlobalSearch = async (query) => {
+    if (!query) return;
+    await switchView('inventory');
+    inventoryFilterState.search = query;
+    const searchInput = document.getElementById('inventory-search');
+    if (searchInput) searchInput.value = query;
+    updateInventoryTableDisplay();
+};
+
+window.showStockAdjustModal = (id, name, currentQty) => {
+    const modalContent = document.getElementById('modal-content');
+    if (!modalContent) return;
+    modalContent.innerHTML = `
+        <div class="modal-header">
+            <h3>Ajuster le stock : ${name}</h3>
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+        </div>
+        <form id="stock-adjust-form" onsubmit="handleQuickStockAdjust(event, ${id})">
+            <div class="input-group">
+                <label>Stock actuel</label>
+                <input type="number" value="${currentQty}" disabled>
+            </div>
+            <div class="input-group">
+                <label>Nouveau stock</label>
+                <input type="number" id="quick-stock-qty" min="0" value="${currentQty}" required>
+            </div>
+            <div class="input-group">
+                <label>Raison de l'ajustement</label>
+                <input type="text" id="quick-stock-reason" placeholder="Ex: Réapprovisionnement, Inventaire physique...">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>`;
+    document.getElementById('modal-container').style.display = 'flex';
+};
+
+window.handleQuickStockAdjust = async (e, id) => {
+    e.preventDefault();
+    const newQty = parseInt(document.getElementById('quick-stock-qty').value);
+    const reason = document.getElementById('quick-stock-reason').value;
+    try {
+        const product = allProducts.find(p => p.id === id);
+        if (product) {
+            product.quantity = newQty;
+            await window.electronAPI.saveProduct(product);
+            closeModal();
+            showToast("Stock mis à jour avec succès !", "success");
+            await renderInventory();
+        }
+    } catch (err) {
+        showToast("Erreur lors de l'ajustement : " + err.message, "error");
+    }
+};
+
+window.filterInventory = () => {
+    updateInventoryTableDisplay();
 };
 
 async function renderSalesHistory() {
@@ -690,32 +1402,32 @@ async function renderSettingsTab(tab) {
     if (tab === 'general') {
 
         const allCurrencies = [
-            {code:'XAF',name:'CFA Franc BEAC (Cameroon, Central Africa)'},
-            {code:'USD',name:'US Dollar (United States)'},
-            {code:'EUR',name:'Euro (European Union)'},
-            {code:'GBP',name:'British Pound (United Kingdom)'},
-            {code:'NGN',name:'Nigerian Naira (Nigeria)'},
-            {code:'GHS',name:'Ghanaian Cedi (Ghana)'},
-            {code:'XOF',name:'CFA Franc BCEAO (West Africa)'},
-            {code:'ZAR',name:'South African Rand (South Africa)'},
-            {code:'KES',name:'Kenyan Shilling (Kenya)'},
-            {code:'EGP',name:'Egyptian Pound (Egypt)'},
-            {code:'MAD',name:'Moroccan Dirham (Morocco)'},
-            {code:'TND',name:'Tunisian Dinar (Tunisia)'},
-            {code:'ETB',name:'Ethiopian Birr (Ethiopia)'},
-            {code:'UGX',name:'Ugandan Shilling (Uganda)'},
-            {code:'TZS',name:'Tanzanian Shilling (Tanzania)'},
-            {code:'RWF',name:'Rwandan Franc (Rwanda)'},
-            {code:'GBP',name:'British Pound (UK)'},
-            {code:'CAD',name:'Canadian Dollar (Canada)'},
-            {code:'AUD',name:'Australian Dollar (Australia)'},
-            {code:'CHF',name:'Swiss Franc (Switzerland)'},
-            {code:'SEK',name:'Swedish Krona (Sweden)'},
-            {code:'MXN',name:'Mexican Peso (Mexico)'},
-            {code:'AED',name:'UAE Dirham (UAE)'},
-            {code:'SAR',name:'Saudi Riyal (Saudi Arabia)'},
-            {code:'TRY',name:'Turkish Lira (Turkey)'},
-            {code:'RUB',name:'Russian Ruble (Russia)'},
+            { code: 'XAF', name: 'CFA Franc BEAC (Cameroon, Central Africa)' },
+            { code: 'USD', name: 'US Dollar (United States)' },
+            { code: 'EUR', name: 'Euro (European Union)' },
+            { code: 'GBP', name: 'British Pound (United Kingdom)' },
+            { code: 'NGN', name: 'Nigerian Naira (Nigeria)' },
+            { code: 'GHS', name: 'Ghanaian Cedi (Ghana)' },
+            { code: 'XOF', name: 'CFA Franc BCEAO (West Africa)' },
+            { code: 'ZAR', name: 'South African Rand (South Africa)' },
+            { code: 'KES', name: 'Kenyan Shilling (Kenya)' },
+            { code: 'EGP', name: 'Egyptian Pound (Egypt)' },
+            { code: 'MAD', name: 'Moroccan Dirham (Morocco)' },
+            { code: 'TND', name: 'Tunisian Dinar (Tunisia)' },
+            { code: 'ETB', name: 'Ethiopian Birr (Ethiopia)' },
+            { code: 'UGX', name: 'Ugandan Shilling (Uganda)' },
+            { code: 'TZS', name: 'Tanzanian Shilling (Tanzania)' },
+            { code: 'RWF', name: 'Rwandan Franc (Rwanda)' },
+            { code: 'GBP', name: 'British Pound (UK)' },
+            { code: 'CAD', name: 'Canadian Dollar (Canada)' },
+            { code: 'AUD', name: 'Australian Dollar (Australia)' },
+            { code: 'CHF', name: 'Swiss Franc (Switzerland)' },
+            { code: 'SEK', name: 'Swedish Krona (Sweden)' },
+            { code: 'MXN', name: 'Mexican Peso (Mexico)' },
+            { code: 'AED', name: 'UAE Dirham (UAE)' },
+            { code: 'SAR', name: 'Saudi Riyal (Saudi Arabia)' },
+            { code: 'TRY', name: 'Turkish Lira (Turkey)' },
+            { code: 'RUB', name: 'Russian Ruble (Russia)' },
         ];
 
         panel.innerHTML = `
@@ -1034,7 +1746,7 @@ window.expandAnalyticsCard = (cardId) => {
     const overlay = document.getElementById('analytics-overlay');
     const clone = card.cloneNode(true);
     clone.id = cardId + '-expanded';
-    
+
     const styles = window.getComputedStyle(card);
     const bg = styles.backgroundColor;
     const color = styles.color;
@@ -1051,7 +1763,7 @@ window.expandAnalyticsCard = (cardId) => {
         overflow:auto; padding:4rem; cursor:default;
         display:flex; flex-direction:column;
     `;
-    
+
     clone.onclick = null;
     const closeBtn = document.createElement('button');
     closeBtn.innerHTML = '✕';
@@ -1059,11 +1771,11 @@ window.expandAnalyticsCard = (cardId) => {
     closeBtn.style.cssText = `position:absolute;top:2rem;right:2rem;font-size:2.5rem;z-index:10;opacity:0.7;cursor:pointer;background:none;border:none;color:${color === 'rgb(255, 255, 255)' ? 'white' : 'inherit'};`;
     closeBtn.onclick = () => { overlay.style.display = 'none'; clone.remove(); };
     clone.prepend(closeBtn);
-    
+
     overlay.style.display = 'flex';
     overlay.onclick = () => { overlay.style.display = 'none'; clone.remove(); };
     document.body.appendChild(clone);
-    
+
     setTimeout(() => {
         const canvases = clone.querySelectorAll('canvas');
         canvases.forEach(canvas => {
@@ -1224,9 +1936,9 @@ async function renderAnalytics() {
             <thead><tr><th>${loc.product || 'Produit'}</th><th>${loc.units_sold || 'Unités Vendues'}</th><th>${loc.last_sale || 'Dernière Vente'}</th></tr></thead>
             <tbody>
                 ${items.map(p => {
-                    const lastSale = p.last_sale_date ? new Date(p.last_sale_date).toLocaleDateString(currentSettings.language === 'en' ? 'en-US' : 'fr-FR') : (loc.never || 'Jamais');
-                    return `<tr><td>${p.name}</td><td><strong>${p.units_sold}</strong></td><td>${lastSale}</td></tr>`;
-                }).join('')}
+            const lastSale = p.last_sale_date ? new Date(p.last_sale_date).toLocaleDateString(currentSettings.language === 'en' ? 'en-US' : 'fr-FR') : (loc.never || 'Jamais');
+            return `<tr><td>${p.name}</td><td><strong>${p.units_sold}</strong></td><td>${lastSale}</td></tr>`;
+        }).join('')}
             </tbody>
         </table></div>`;
     };
@@ -1672,64 +2384,64 @@ window.showReportOptions = async (type) => {
 
 window.generateDailyReport = async () => {
     try {
-    const date = document.getElementById('report-date').value;
-    const productId = document.getElementById('report-product').value;
-    const res = await window.electronAPI.getDailySales({ date, productId });
-    const sales = res?.sales || [];
-    const summary = res?.summary || [];
+        const date = document.getElementById('report-date').value;
+        const productId = document.getElementById('report-product').value;
+        const res = await window.electronAPI.getDailySales({ date, productId });
+        const sales = res?.sales || [];
+        const summary = res?.summary || [];
 
-    if (!sales || sales.length === 0) return showToast(currentLocale.common.error + ": No sales found for this date.", "error");
+        if (!sales || sales.length === 0) return showToast(currentLocale.common.error + ": No sales found for this date.", "error");
 
-    const doc = createPdfDoc();
-    doc.setFontSize(18);
-    doc.setTextColor(79, 70, 229);
-    doc.text(`${currentLocale.reports.daily} - ${date}`, 14, 20);
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 14, 28);
-
-    const tableData = sales.map(s => [
-        s.id,
-        formatPdfTime(s.sale_date),
-        s.product_names || 'N/A',
-        s.cashier_name || 'Admin',
-        formatPdfAmount(s.total_amount)
-    ]);
-
-    doc.autoTable({
-        startY: 35,
-        head: [['ID', currentLocale.receipt.date, currentLocale.analytics.product || 'Products', currentLocale.sales.cashier, currentLocale.sales.total]],
-        body: tableData,
-        foot: [['', '', '', 'TOTAL:', formatPdfAmount(sales.reduce((sum, s) => sum + s.total_amount, 0))]],
-        theme: 'striped',
-        headStyles: { fillColor: [79, 70, 229] },
-        styles: { fontSize: 8 },
-        columnStyles: { 2: { cellWidth: 60 } } // Give more space to product names
-    });
-
-    // Daily Product Summary Table
-    if (summary.length > 0) {
-        doc.setFontSize(14);
+        const doc = createPdfDoc();
+        doc.setFontSize(18);
         doc.setTextColor(79, 70, 229);
-        doc.text((currentLocale.reports.daily_summary || 'Daily Product Summary').toUpperCase(), 14, doc.lastAutoTable.finalY + 15);
+        doc.text(`${currentLocale.reports.daily} - ${date}`, 14, 20);
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 14, 28);
 
-        const summaryData = summary.map(p => [
-            p.name,
-            p.total_qty,
-            formatPdfAmount(p.total_revenue)
+        const tableData = sales.map(s => [
+            s.id,
+            formatPdfTime(s.sale_date),
+            s.product_names || 'N/A',
+            s.cashier_name || 'Admin',
+            formatPdfAmount(s.total_amount)
         ]);
 
         doc.autoTable({
-            startY: doc.lastAutoTable.finalY + 20,
-            head: [[currentLocale.analytics.product || 'Product', currentLocale.analytics.units_sold || 'Total Quantity', currentLocale.analytics.revenue || 'Revenue']],
-            body: summaryData,
-            theme: 'grid',
-            headStyles: { fillColor: [16, 185, 129] }
+            startY: 35,
+            head: [['ID', currentLocale.receipt.date, currentLocale.analytics.product || 'Products', currentLocale.sales.cashier, currentLocale.sales.total]],
+            body: tableData,
+            foot: [['', '', '', 'TOTAL:', formatPdfAmount(sales.reduce((sum, s) => sum + s.total_amount, 0))]],
+            theme: 'striped',
+            headStyles: { fillColor: [79, 70, 229] },
+            styles: { fontSize: 8 },
+            columnStyles: { 2: { cellWidth: 60 } } // Give more space to product names
         });
-    }
 
-    const filePath = await window.electronAPI.saveReceipt(`Daily_Report_${date}`, pdfOutputBuffer(doc));
-    if (filePath) window.electronAPI.openFile(filePath);
+        // Daily Product Summary Table
+        if (summary.length > 0) {
+            doc.setFontSize(14);
+            doc.setTextColor(79, 70, 229);
+            doc.text((currentLocale.reports.daily_summary || 'Daily Product Summary').toUpperCase(), 14, doc.lastAutoTable.finalY + 15);
+
+            const summaryData = summary.map(p => [
+                p.name,
+                p.total_qty,
+                formatPdfAmount(p.total_revenue)
+            ]);
+
+            doc.autoTable({
+                startY: doc.lastAutoTable.finalY + 20,
+                head: [[currentLocale.analytics.product || 'Product', currentLocale.analytics.units_sold || 'Total Quantity', currentLocale.analytics.revenue || 'Revenue']],
+                body: summaryData,
+                theme: 'grid',
+                headStyles: { fillColor: [16, 185, 129] }
+            });
+        }
+
+        const filePath = await window.electronAPI.saveReceipt(`Daily_Report_${date}`, pdfOutputBuffer(doc));
+        if (filePath) window.electronAPI.openFile(filePath);
     } catch (e) {
         showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
     }
@@ -1737,47 +2449,47 @@ window.generateDailyReport = async () => {
 
 window.generateStockReport = async () => {
     try {
-    let products = await window.electronAPI.getProducts() || [];
-    const alertsOnly = document.getElementById('stock-alerts-only')?.checked;
-    if (alertsOnly) {
-        products = products.filter(p => p.quantity <= p.low_stock_threshold);
-    }
-
-    if (products.length === 0) return showToast(currentLocale.common.error + ": No items to report.", "error");
-
-    const doc = createPdfDoc();
-
-    doc.setFontSize(18);
-    doc.setTextColor(79, 70, 229);
-    doc.text(currentLocale.reports.stock.toUpperCase(), 105, 20, { align: 'center' });
-
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(`${currentLocale.settings.shop}: ${currentSettings.name}`, 14, 30);
-    doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 14, 35);
-
-    const body = products.map(p => {
-        let status = currentLocale.inventory.in_stock;
-        if (p.quantity === 0) status = currentLocale.inventory.out_of_stock;
-        else if (p.quantity <= p.low_stock_threshold) status = currentLocale.inventory.low_stock_pill;
-        return [p.name, p.category_name || currentLocale.receipt.unknown, p.quantity, formatPdfNumber(p.selling_price), status];
-    });
-
-    doc.autoTable({
-        startY: 45,
-        head: [[currentLocale.inventory.name, currentLocale.inventory.category, 'Qty', currentLocale.inventory.price, 'Status']],
-        body: body,
-        headStyles: { fillColor: [79, 70, 229] },
-        didParseCell: (data) => {
-            if (data.column.index === 4) {
-                if (data.cell.raw === currentLocale.inventory.out_of_stock) data.cell.styles.textColor = [239, 68, 68];
-                if (data.cell.raw === currentLocale.inventory.low_stock_pill) data.cell.styles.textColor = [245, 158, 11];
-            }
+        let products = await window.electronAPI.getProducts() || [];
+        const alertsOnly = document.getElementById('stock-alerts-only')?.checked;
+        if (alertsOnly) {
+            products = products.filter(p => p.quantity <= p.low_stock_threshold);
         }
-    });
 
-    const filePath = await window.electronAPI.saveReceipt(`Stock_Report`, pdfOutputBuffer(doc));
-    if (filePath) window.electronAPI.openFile(filePath);
+        if (products.length === 0) return showToast(currentLocale.common.error + ": No items to report.", "error");
+
+        const doc = createPdfDoc();
+
+        doc.setFontSize(18);
+        doc.setTextColor(79, 70, 229);
+        doc.text(currentLocale.reports.stock.toUpperCase(), 105, 20, { align: 'center' });
+
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text(`${currentLocale.settings.shop}: ${currentSettings.name}`, 14, 30);
+        doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 14, 35);
+
+        const body = products.map(p => {
+            let status = currentLocale.inventory.in_stock;
+            if (p.quantity === 0) status = currentLocale.inventory.out_of_stock;
+            else if (p.quantity <= p.low_stock_threshold) status = currentLocale.inventory.low_stock_pill;
+            return [p.name, p.category_name || currentLocale.receipt.unknown, p.quantity, formatPdfNumber(p.selling_price), status];
+        });
+
+        doc.autoTable({
+            startY: 45,
+            head: [[currentLocale.inventory.name, currentLocale.inventory.category, 'Qty', currentLocale.inventory.price, 'Status']],
+            body: body,
+            headStyles: { fillColor: [79, 70, 229] },
+            didParseCell: (data) => {
+                if (data.column.index === 4) {
+                    if (data.cell.raw === currentLocale.inventory.out_of_stock) data.cell.styles.textColor = [239, 68, 68];
+                    if (data.cell.raw === currentLocale.inventory.low_stock_pill) data.cell.styles.textColor = [245, 158, 11];
+                }
+            }
+        });
+
+        const filePath = await window.electronAPI.saveReceipt(`Stock_Report`, pdfOutputBuffer(doc));
+        if (filePath) window.electronAPI.openFile(filePath);
     } catch (e) {
         showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
     }
@@ -1785,28 +2497,28 @@ window.generateStockReport = async () => {
 
 window.generateExpenseReport = async () => {
     try {
-    const expenses = await window.electronAPI.getExpenses();
-    const doc = createPdfDoc();
-    doc.setFontSize(18);
-    doc.text(currentLocale.reports.expenses, 14, 20);
+        const expenses = await window.electronAPI.getExpenses();
+        const doc = createPdfDoc();
+        doc.setFontSize(18);
+        doc.text(currentLocale.reports.expenses, 14, 20);
 
-    const tableData = expenses.map(e => [
-        formatPdfDate(e.expense_date),
-        e.description,
-        e.category || 'General',
-        formatPdfAmount(e.amount)
-    ]);
+        const tableData = expenses.map(e => [
+            formatPdfDate(e.expense_date),
+            e.description,
+            e.category || 'General',
+            formatPdfAmount(e.amount)
+        ]);
 
-    doc.autoTable({
-        startY: 35,
-        head: [[currentLocale.expenses.date, currentLocale.expenses.description, currentLocale.expenses.category, currentLocale.expenses.amount]],
-        body: tableData,
-        foot: [['', '', 'TOTAL:', formatPdfAmount(expenses.reduce((sum, e) => sum + e.amount, 0))]],
-        theme: 'grid'
-    });
+        doc.autoTable({
+            startY: 35,
+            head: [[currentLocale.expenses.date, currentLocale.expenses.description, currentLocale.expenses.category, currentLocale.expenses.amount]],
+            body: tableData,
+            foot: [['', '', 'TOTAL:', formatPdfAmount(expenses.reduce((sum, e) => sum + e.amount, 0))]],
+            theme: 'grid'
+        });
 
-    const filePath = await window.electronAPI.saveReceipt(`Expense_Report`, pdfOutputBuffer(doc));
-    if (filePath) window.electronAPI.openFile(filePath);
+        const filePath = await window.electronAPI.saveReceipt(`Expense_Report`, pdfOutputBuffer(doc));
+        if (filePath) window.electronAPI.openFile(filePath);
     } catch (e) {
         showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
     }
@@ -1814,94 +2526,94 @@ window.generateExpenseReport = async () => {
 
 window.generateMonthlyReport = async () => {
     try {
-    const sel = document.getElementById('report-product-monthly');
-    const productId = sel?.value;
-    const productName = productId ? sel.options[sel.selectedIndex].text : null;
-    
-    const data = await window.electronAPI.getMonthlyReportData(productId);
-    if (!data) return alert(currentLocale.common.error);
+        const sel = document.getElementById('report-product-monthly');
+        const productId = sel?.value;
+        const productName = productId ? sel.options[sel.selectedIndex].text : null;
 
-    const doc = createPdfDoc();
-    doc.setFontSize(22);
-    doc.setTextColor(79, 70, 229);
-    doc.text(currentLocale.reports.monthly.toUpperCase(), 105, 25, { align: 'center' });
+        const data = await window.electronAPI.getMonthlyReportData(productId);
+        if (!data) return alert(currentLocale.common.error);
 
-    doc.setDrawColor(200);
-    doc.line(20, 35, 190, 35);
+        const doc = createPdfDoc();
+        doc.setFontSize(22);
+        doc.setTextColor(79, 70, 229);
+        doc.text(currentLocale.reports.monthly.toUpperCase(), 105, 25, { align: 'center' });
 
-    doc.setFontSize(12);
-    doc.setTextColor(100);
-    doc.text(`${currentLocale.settings.shop}: ${currentSettings.name}`, 20, 45);
-    doc.text(`${currentLocale.reports.period}: ${data.period}`, 20, 52);
-    if (productName) {
-        doc.setFont('helvetica', 'bold');
-        doc.text(`${currentLocale.analytics.product || 'Product'}: ${productName}`, 20, 59);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 20, 66);
-    } else {
-        doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 20, 59);
-    }
+        doc.setDrawColor(200);
+        doc.line(20, 35, 190, 35);
 
-    // Summary Boxes
-    doc.setFillColor(245, 247, 250);
-    doc.roundedRect(20, 70, 80, 40, 3, 3, 'F');
-    doc.roundedRect(110, 70, 80, 40, 3, 3, 'F');
+        doc.setFontSize(12);
+        doc.setTextColor(100);
+        doc.text(`${currentLocale.settings.shop}: ${currentSettings.name}`, 20, 45);
+        doc.text(`${currentLocale.reports.period}: ${data.period}`, 20, 52);
+        if (productName) {
+            doc.setFont('helvetica', 'bold');
+            doc.text(`${currentLocale.analytics.product || 'Product'}: ${productName}`, 20, 59);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 20, 66);
+        } else {
+            doc.text(`${currentLocale.receipt.date}: ${formatPdfDateTime(new Date())}`, 20, 59);
+        }
 
-    doc.setTextColor(0);
-    doc.setFontSize(10);
-    doc.text(currentLocale.analytics.sales.toUpperCase(), 25, 80);
-    doc.setFontSize(16);
-    doc.text(formatPdfAmount(data.totalSales), 25, 95);
+        // Summary Boxes
+        doc.setFillColor(245, 247, 250);
+        doc.roundedRect(20, 70, 80, 40, 3, 3, 'F');
+        doc.roundedRect(110, 70, 80, 40, 3, 3, 'F');
 
-    doc.setFontSize(10);
-    doc.text(currentLocale.analytics.profit.toUpperCase(), 115, 80);
-    doc.setFontSize(16);
-    doc.setTextColor(16, 185, 129);
-    doc.text(formatPdfAmount(data.netProfit), 115, 95);
+        doc.setTextColor(0);
+        doc.setFontSize(10);
+        doc.text(currentLocale.analytics.sales.toUpperCase(), 25, 80);
+        doc.setFontSize(16);
+        doc.text(formatPdfAmount(data.totalSales), 25, 95);
 
-    // Details Table
-    doc.autoTable({
-        startY: 120,
-        head: [[currentLocale.reports.indicator, currentLocale.reports.value]],
-        body: [
-            [currentLocale.analytics.transactions, data.transactionCount],
-            [currentLocale.analytics.expenses, formatPdfAmount(data.totalExpenses)],
-            [currentLocale.reports.top_category, data.topCategory ? data.topCategory.name : 'N/A'],
-            [currentLocale.reports.margin, `${((data.netProfit / (data.totalSales || 1)) * 100).toFixed(1)}%`]
-        ],
-        theme: 'striped',
-        headStyles: { fillColor: [79, 70, 229] }
-    });
+        doc.setFontSize(10);
+        doc.text(currentLocale.analytics.profit.toUpperCase(), 115, 80);
+        doc.setFontSize(16);
+        doc.setTextColor(16, 185, 129);
+        doc.text(formatPdfAmount(data.netProfit), 115, 95);
 
-    // Product Breakdown Table
-    doc.setFontSize(14);
-    doc.setTextColor(79, 70, 229);
-    doc.text((currentLocale.reports.product_breakdown || 'Product Breakdown').toUpperCase(), 20, doc.lastAutoTable.finalY + 15);
+        // Details Table
+        doc.autoTable({
+            startY: 120,
+            head: [[currentLocale.reports.indicator, currentLocale.reports.value]],
+            body: [
+                [currentLocale.analytics.transactions, data.transactionCount],
+                [currentLocale.analytics.expenses, formatPdfAmount(data.totalExpenses)],
+                [currentLocale.reports.top_category, data.topCategory ? data.topCategory.name : 'N/A'],
+                [currentLocale.reports.margin, `${((data.netProfit / (data.totalSales || 1)) * 100).toFixed(1)}%`]
+            ],
+            theme: 'striped',
+            headStyles: { fillColor: [79, 70, 229] }
+        });
 
-    const productBody = (data.products || []).map(p => [
-        p.name,
-        p.qty_sold,
-        formatPdfAmount(p.revenue)
-    ]);
+        // Product Breakdown Table
+        doc.setFontSize(14);
+        doc.setTextColor(79, 70, 229);
+        doc.text((currentLocale.reports.product_breakdown || 'Product Breakdown').toUpperCase(), 20, doc.lastAutoTable.finalY + 15);
 
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 20,
-        head: [[currentLocale.analytics.product || 'Product', currentLocale.analytics.units_sold || 'Quantity Sold', currentLocale.analytics.revenue || 'Revenue']],
-        body: productBody,
-        theme: 'grid',
-        headStyles: { fillColor: [16, 185, 129] }
-    });
+        const productBody = (data.products || []).map(p => [
+            p.name,
+            p.qty_sold,
+            formatPdfAmount(p.revenue)
+        ]);
 
-    const filePath = await window.electronAPI.saveReceipt(`Bilan_Mensuel_${new Date().toISOString().split('T')[0]}`, pdfOutputBuffer(doc));
+        doc.autoTable({
+            startY: doc.lastAutoTable.finalY + 20,
+            head: [[currentLocale.analytics.product || 'Product', currentLocale.analytics.units_sold || 'Quantity Sold', currentLocale.analytics.revenue || 'Revenue']],
+            body: productBody,
+            theme: 'grid',
+            headStyles: { fillColor: [16, 185, 129] }
+        });
 
-    if (filePath) {
-        window.electronAPI.openFile(filePath);
-        // Update last report date
-        const now = Date.now();
-        await window.electronAPI.saveSetting('last_monthly_report', now.toString());
-        currentSettings.last_monthly_report = now.toString();
-        showToast(currentLocale.common.success, "success");
-    }
+        const filePath = await window.electronAPI.saveReceipt(`Bilan_Mensuel_${new Date().toISOString().split('T')[0]}`, pdfOutputBuffer(doc));
+
+        if (filePath) {
+            window.electronAPI.openFile(filePath);
+            // Update last report date
+            const now = Date.now();
+            await window.electronAPI.saveSetting('last_monthly_report', now.toString());
+            currentSettings.last_monthly_report = now.toString();
+            showToast(currentLocale.common.success, "success");
+        }
     } catch (e) {
         showToast((currentLocale.sales?.pdf_error || 'PDF Error: ') + e.message, 'error');
     }
@@ -1992,6 +2704,7 @@ function setupEventListeners() {
                 document.documentElement.setAttribute('data-theme', currentSettings.theme);
 
                 document.getElementById('password').value = '';
+                updateUserBadgeUI();
                 showScreen('app-shell');
                 await switchView('sales');
                 showToast(`${currentLocale.common.success}, ${currentUser.username}!`, 'success');
@@ -2004,6 +2717,21 @@ function setupEventListeners() {
             err.style.display = 'block';
         }
     };
+
+    function updateUserBadgeUI() {
+        if (!currentUser) return;
+        const nameEl = document.getElementById('current-username');
+        const roleEl = document.getElementById('current-role');
+        const avatarEl = document.getElementById('current-user-avatar');
+        if (nameEl) nameEl.textContent = currentUser.username || 'Admin';
+        if (roleEl) {
+            roleEl.textContent = currentUser.role === 'master' ? 'Administrateur' : (currentUser.role === 'cashier' ? 'Caissier' : 'Utilisateur');
+        }
+        if (avatarEl) {
+            const initials = (currentUser.username || 'AD').substring(0, 2).toUpperCase();
+            avatarEl.textContent = initials;
+        }
+    }
     document.querySelectorAll('.nav-item').forEach(i => i.onclick = () => switchView(i.dataset.view));
     const lo = document.getElementById('btn-logout');
     if (lo) lo.onclick = () => {
@@ -2037,12 +2765,91 @@ function setupEventListeners() {
     if (dropdown) dropdown.onclick = (e) => e.stopPropagation();
 }
 
+window.handleImportInventory = async () => {
+    try {
+        const res = await window.electronAPI.importInventory();
+        if (!res) return;
+        if (res.success) {
+            window.showToast('✅ ' + (res.imported || 0) + ' produit(s) importé(s) avec succès', 'success');
+            await renderInventory();
+        } else if (res.error && res.error !== 'User cancelled') {
+            window.showToast('❌ ' + (res.error || 'Erreur lors de l\'importation'), 'error');
+        }
+    } catch (err) {
+        window.showToast('❌ ' + err.message, 'error');
+    }
+};
+
 window.showProductModal = async (id = null) => {
     let p = { name: '', category_name: '', selling_price: 0, cost_price: 0, quantity: 0, low_stock_threshold: 5, supplier_id: null };
     if (id) {
         const products = await window.electronAPI.getProducts();
         p = products.find(x => x.id === id) || p;
     }
+
+    const isMaster = currentUser?.role === 'master';
+
+    // --- Read-only view for cashiers ---
+    if (!isMaster && id) {
+        const suppliers = await window.electronAPI.getSuppliers() || [];
+        const supplierName = suppliers.find(s => s.id === p.supplier_id)?.name || '—';
+        const currency = currentSettings.currency || 'XAF';
+
+        let statusText = 'En stock';
+        let statusClass = 'status-in-stock';
+        if (p.quantity === 0) { statusText = 'Rupture de stock'; statusClass = 'status-out-of-stock'; }
+        else if (p.quantity <= (p.low_stock_threshold || 0)) { statusText = 'Stock faible'; statusClass = 'status-low-stock'; }
+
+        const html = `
+            <div class="modal-header"><h3>Détails du produit</h3><button onclick="closeModal()" class="close-btn">&times;</button></div>
+            <div class="p-6">
+                <div style="display: flex; flex-direction: column; gap: 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+                        <div>
+                            <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-main);">${p.name}</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 2px;">${p.category_name || 'Sans catégorie'}</div>
+                        </div>
+                        <span class="status-pill ${statusClass}"><span class="status-dot"></span>${statusText}</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div style="background: var(--bg-main); border-radius: 8px; padding: 12px;">
+                            <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px;">Prix de vente</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; color: var(--primary);">${(p.selling_price || 0).toLocaleString('fr-FR')} ${currency}</div>
+                        </div>
+                        <div style="background: var(--bg-main); border-radius: 8px; padding: 12px;">
+                            <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px;">Stock disponible</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; color: ${p.quantity === 0 ? 'var(--danger)' : 'var(--text-main)'};">${p.quantity} unités</div>
+                        </div>
+                        <div style="background: var(--bg-main); border-radius: 8px; padding: 12px;">
+                            <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px;">Seuil d'alerte</div>
+                            <div style="font-size: 1.1rem; font-weight: 600;">${p.low_stock_threshold || 0} unités</div>
+                        </div>
+                        <div style="background: var(--bg-main); border-radius: 8px; padding: 12px;">
+                            <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px;">Fournisseur</div>
+                            <div style="font-size: 1.1rem; font-weight: 600;">${supplierName}</div>
+                        </div>
+                        <div style="background: var(--bg-main); border-radius: 8px; padding: 12px; grid-column: 1 / -1;">
+                            <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px;">${currentLocale.inventory?.barcode || 'Code-barres'}</div>
+                            <div style="font-size: 1.1rem; font-weight: 600; font-family: monospace; color: var(--text-main);">${p.barcode || '—'}</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 4px; padding: 10px 14px; background: var(--warning-light); border-radius: 8px; border-left: 3px solid var(--warning); font-size: 0.82rem; color: var(--text-muted);">
+                        <strong style="color: var(--text-main);">⚠ Accès restreint</strong> — La modification de l'inventaire est réservée à l'administrateur.
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    ${p.barcode ? `<button onclick="closeModal(); printProductBarcodeLabel(${p.id})" class="btn btn-outline" style="flex: 1;">${currentLocale.inventory?.print_barcode || 'Imprimer Code-barres'}</button>` : ''}
+                    <button onclick="closeModal()" class="btn btn-primary" style="flex: 1;">Fermer</button>
+                </div>
+            </div>
+        `;
+        const m = document.getElementById('modal-container');
+        document.getElementById('modal-content').innerHTML = html;
+        m.style.display = 'flex';
+        return;
+    }
+
+    // --- Full editable form for masters ---
     const suppliers = await window.electronAPI.getSuppliers() || [];
 
     const html = `
@@ -2052,6 +2859,16 @@ window.showProductModal = async (id = null) => {
                 <div class="input-group col-span-2">
                     <label>${currentLocale.inventory.name}</label>
                     <input type="text" id="m-name" value="${p.name}" required>
+                </div>
+                <div class="input-group col-span-2">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label style="margin-bottom: 0;">${currentLocale.inventory.barcode || 'Code-barres'}</label>
+                        <button type="button" class="btn btn-outline" style="padding: 2px 8px; font-size: 0.75rem; line-height: 1.2;" onclick="generateProductBarcode()">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -1px;"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                            ${currentLocale.inventory.generate_barcode || 'Générer'}
+                        </button>
+                    </div>
+                    <input type="text" id="m-barcode" value="${p.barcode || ''}" placeholder="${currentLocale.inventory.scan_barcode || 'Scanner ou saisir un code...'}">
                 </div>
                 <div class="input-group">
                     <label>${currentLocale.inventory.category}</label>
@@ -2098,8 +2915,24 @@ window.showProductModal = async (id = null) => {
     }, 50);
 };
 
+window.generateProductBarcode = () => {
+    const barcodeInput = document.getElementById('m-barcode');
+    if (barcodeInput) {
+        barcodeInput.value = generateRandomBarcodeString();
+        showToast('Nouveau code-barres généré', 'info');
+    }
+};
+
 window.saveProduct = async (e, id) => {
     e.preventDefault();
+    // Security guard: cashiers cannot save product changes
+    if (currentUser?.role !== 'master') {
+        showToast('Accès refusé — seul un administrateur peut modifier l\'inventaire.', 'error');
+        return;
+    }
+    const barcodeInput = document.getElementById('m-barcode');
+    const barcodeVal = barcodeInput ? barcodeInput.value.trim() : null;
+
     const product = {
         id,
         name: document.getElementById('m-name').value,
@@ -2108,7 +2941,8 @@ window.saveProduct = async (e, id) => {
         selling_price: parseFloat(document.getElementById('m-price').value) || 0,
         quantity: parseInt(document.getElementById('m-qty').value) || 0,
         low_stock_threshold: parseInt(document.getElementById('m-threshold').value) || 5,
-        supplier_id: document.getElementById('m-supplier')?.value || null
+        supplier_id: document.getElementById('m-supplier')?.value || null,
+        barcode: barcodeVal || null
     };
     const res = await window.electronAPI.saveProduct(product);
     if (res.success) {
@@ -2116,6 +2950,112 @@ window.saveProduct = async (e, id) => {
         renderInventory();
     } else {
         showToast(currentLocale.common.error + ": " + res.error, "error");
+    }
+};
+
+window.printProductBarcodeLabel = async (id) => {
+    try {
+        const products = await window.electronAPI.getProducts();
+        const p = products.find(x => x.id === id);
+        if (!p) return;
+
+        if (!p.barcode) {
+            showToast('Ce produit n\'a pas de code-barres. Veuillez en configurer un d\'abord.', 'warning');
+            if (currentUser?.role === 'master') {
+                showProductModal(p.id);
+            }
+            return;
+        }
+
+        const barcodeDataUrl = generateBarcodeDataUrl(p.barcode, {
+            width: 2,
+            height: 40,
+            fontSize: 12,
+            displayValue: true
+        });
+
+        const currency = currentSettings.currency || 'XAF';
+
+        const html = `
+            <div class="modal-header">
+                <h3>${currentLocale.inventory?.barcode_label_title || 'Étiquette Code-barres'}</h3>
+                <button onclick="closeModal()" class="close-btn">&times;</button>
+            </div>
+            <div class="p-6 text-center" style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                <div style="background: #ffffff; border: 2px dashed var(--border); border-radius: 8px; padding: 18px 24px; width: 100%; max-width: 320px; color: #000000; box-shadow: var(--shadow);">
+                    <div style="font-weight: 700; font-size: 1.1rem; margin-bottom: 2px;">${p.name}</div>
+                    <div style="font-size: 0.8rem; color: #64748b; margin-bottom: 10px;">${currentSettings.name || 'Store'}</div>
+                    ${barcodeDataUrl ? `<img src="${barcodeDataUrl}" style="max-width: 100%; height: auto; display: block; margin: 0 auto;">` : '<div style="color: red;">Erreur code-barres</div>'}
+                    <div style="font-size: 1.25rem; font-weight: 800; color: #000000; margin-top: 8px;">${(p.selling_price || 0).toLocaleString('fr-FR')} ${currency}</div>
+                </div>
+                <div style="display: flex; gap: 10px; width: 100%; max-width: 320px;">
+                    <button onclick="closeModal()" class="btn btn-outline" style="flex: 1;">Fermer</button>
+                    <button onclick="generateProductBarcodePdf(${p.id})" class="btn btn-primary" style="flex: 2;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -2px; margin-right: 4px;">
+                            <path d="M6 9V2h12v7"></path>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                            <rect x="6" y="14" width="12" height="8"></rect>
+                        </svg>
+                        ${currentLocale.common?.print || 'Imprimer PDF'}
+                    </button>
+                </div>
+            </div>
+        `;
+        const m = document.getElementById('modal-container');
+        document.getElementById('modal-content').innerHTML = html;
+        m.style.display = 'flex';
+    } catch (err) {
+        showToast('Erreur: ' + err.message, 'error');
+    }
+};
+
+window.generateProductBarcodePdf = async (id) => {
+    try {
+        const products = await window.electronAPI.getProducts();
+        const p = products.find(x => x.id === id);
+        if (!p || !p.barcode) return;
+
+        const barcodeDataUrl = generateBarcodeDataUrl(p.barcode, {
+            width: 2,
+            height: 40,
+            fontSize: 10,
+            displayValue: true
+        });
+        if (!barcodeDataUrl) {
+            showToast('Erreur génération code-barres', 'error');
+            return;
+        }
+
+        // Create a compact 60mm x 40mm standard barcode label PDF
+        const doc = createPdfDoc({ unit: 'mm', format: [60, 40] });
+        const currency = currentSettings.currency || 'XAF';
+
+        // Product Name
+        doc.setFontSize(9);
+        doc.setFont('Helvetica', 'bold');
+        const cleanName = (p.name || '').substring(0, 26);
+        doc.text(cleanName, 30, 6, { align: 'center' });
+
+        // Store Name
+        doc.setFontSize(7);
+        doc.setFont('Helvetica', 'normal');
+        doc.text(currentSettings.name || 'Store', 30, 10, { align: 'center' });
+
+        // Barcode Image (width: 46mm, height: 18mm)
+        doc.addImage(barcodeDataUrl, 'PNG', 7, 12, 46, 18);
+
+        // Price
+        doc.setFontSize(10);
+        doc.setFont('Helvetica', 'bold');
+        doc.text(`${formatPdfAmount(p.selling_price || 0, currency)}`, 30, 35, { align: 'center' });
+
+        const fileName = `Barcode_${p.barcode}_${p.id}`;
+        const filePath = await window.electronAPI.saveReceipt(fileName, pdfOutputBuffer(doc));
+        if (filePath) {
+            await window.electronAPI.openFile(filePath);
+        }
+    } catch (err) {
+        showToast('Erreur PDF: ' + err.message, 'error');
     }
 };
 
@@ -2239,7 +3179,7 @@ window.treatNotification = async (id) => {
 window.showRecoveryModal = async (e) => {
     e.preventDefault();
     const mid = await window.electronAPI.getMachineId();
-    
+
     const html = `
         <div class="modal-header"><h3>${currentLocale.login.recovery_title}</h3><button onclick="closeModal()" class="close-btn">&times;</button></div>
         <div class="p-6">
@@ -2280,13 +3220,38 @@ window.performMasterReset = async (e, mid) => {
     }
 };
 
-window.forceRefreshUUID = async () => {
-    const newId = await window.electronAPI.refreshMachineId();
-    const input = document.getElementById('machine-id');
-    if (input) input.value = newId;
-    showToast(currentLocale.settings.uuid_regenerated || "UUID régénéré avec succès.", "success");
+window.togglePasswordVisibility = () => {
+    const pwdInput = document.getElementById('password');
+    const eyeIcon = document.getElementById('eye-icon');
+    if (!pwdInput) return;
+    if (pwdInput.type === 'password') {
+        pwdInput.type = 'text';
+        if (eyeIcon) {
+            eyeIcon.innerHTML = `
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                <line x1="2" y1="2" x2="22" y2="22"></line>`;
+        }
+    } else {
+        pwdInput.type = 'password';
+        if (eyeIcon) {
+            eyeIcon.innerHTML = `
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>`;
+        }
+    }
+};
+
+window.copySupportText = (text) => {
+    navigator.clipboard.writeText(text).then(() => {
+        showToast("Numéro copié dans le presse-papiers !", "success");
+    }).catch(() => {
+        showToast(text, "info");
+    });
 };
 
 init();
+
 
 

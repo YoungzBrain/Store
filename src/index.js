@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { initializeDatabase, db, query, get, run } = require('./database');
+const { initializeDatabase, db, query, get, run, importProductsFromCSV, importProductsFromPDF } = require('./database');
+
 const { machineIdSync } = require('node-machine-id');
 
 // Helper: Hash Password
@@ -25,6 +26,9 @@ let mainWindow;
 let lastSystemTime = Date.now();
 
 const createWindow = () => {
+  // Remove default File, Edit, View menu bar completely
+  Menu.setApplicationMenu(null);
+
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -32,7 +36,8 @@ const createWindow = () => {
     minHeight: 768,
     title: 'Store Manager',
     icon: path.join(__dirname, '../assets/icon.ico'),
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#f3f3f3',
+    autoHideMenuBar: true,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -41,6 +46,7 @@ const createWindow = () => {
     },
   });
 
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
 
   mainWindow.once('ready-to-show', () => {
@@ -470,8 +476,8 @@ ipcMain.handle('get-products', async (event, filters = {}) => {
   const params = [];
   
   if (filters.search) {
-    sql += ' AND (p.name LIKE ? OR c.name LIKE ? OR s.name LIKE ?)';
-    params.push(`%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`);
+    sql += ' AND (p.name LIKE ? OR c.name LIKE ? OR s.name LIKE ? OR p.barcode LIKE ?)';
+    params.push(`%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`);
   }
   
   if (filters.categoryId) {
@@ -494,17 +500,30 @@ ipcMain.handle('save-product', async (event, product) => {
       }
     }
 
+    const barcode = product.barcode && product.barcode.trim() !== '' ? product.barcode.trim() : null;
+
+    // Optional: check for duplicate barcode
+    if (barcode) {
+      const existingWithBarcode = await get(
+        'SELECT id, name FROM products WHERE barcode = ? AND is_active = 1 AND id != ?',
+        [barcode, product.id || 0]
+      );
+      if (existingWithBarcode) {
+        return { success: false, error: `Barcode "${barcode}" is already assigned to "${existingWithBarcode.name}".` };
+      }
+    }
+
     if (product.id) {
       await run(`
         UPDATE products 
-        SET name = ?, category_id = ?, cost_price = ?, selling_price = ?, quantity = ?, low_stock_threshold = ?, supplier_id = ?
+        SET name = ?, category_id = ?, cost_price = ?, selling_price = ?, quantity = ?, low_stock_threshold = ?, supplier_id = ?, barcode = ?
         WHERE id = ?
-      `, [product.name, categoryId, product.cost_price, product.selling_price, product.quantity, product.low_stock_threshold, product.supplier_id, product.id]);
+      `, [product.name, categoryId, product.cost_price, product.selling_price, product.quantity, product.low_stock_threshold, product.supplier_id, barcode, product.id]);
     } else {
       await run(`
-        INSERT INTO products (name, category_id, cost_price, selling_price, quantity, low_stock_threshold, supplier_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `, [product.name, categoryId, product.cost_price, product.selling_price, product.quantity, product.low_stock_threshold, product.supplier_id]);
+        INSERT INTO products (name, category_id, cost_price, selling_price, quantity, low_stock_threshold, supplier_id, barcode)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [product.name, categoryId, product.cost_price, product.selling_price, product.quantity, product.low_stock_threshold, product.supplier_id, barcode]);
     }
     return { success: true };
   } catch (err) {
@@ -940,6 +959,41 @@ ipcMain.handle('save-receipt', async (event, { id, buffer }) => {
 ipcMain.handle('open-file', async (event, filePath) => {
     await shell.openPath(filePath);
 });
+
+ipcMain.handle('import-inventory', async () => {
+  try {
+    const dialogOptions = {
+      title: 'Import Inventory',
+      properties: ['openFile'],
+      filters: [
+        { name: 'CSV & PDF Files', extensions: ['csv', 'pdf'] },
+        { name: 'CSV Files', extensions: ['csv'] },
+        { name: 'PDF Files', extensions: ['pdf'] }
+      ]
+    };
+    const { canceled, filePaths } = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+    if (canceled || !filePaths || filePaths.length === 0) {
+      return { success: false, error: 'User cancelled' };
+    }
+    const filePath = filePaths[0];
+    const ext = path.extname(filePath).toLowerCase();
+    let result;
+    if (ext === '.csv') {
+      result = await importProductsFromCSV(filePath);
+    } else if (ext === '.pdf') {
+      result = await importProductsFromPDF(filePath);
+    } else {
+      return { success: false, error: 'Unsupported file type' };
+    }
+    return result;
+  } catch (err) {
+    console.error('Import Inventory Error:', err);
+    return { success: false, error: err.message };
+  }
+});
+
 
 // App Lifecycle
 app.whenReady().then(async () => {

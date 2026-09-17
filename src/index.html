@@ -54,74 +54,240 @@
     </div>
 
     <!-- Login Screen -->
-    <div id="login-screen" class="screen" style="display: none; align-items: center; justify-content: center;">
-        <div class="login-container card glass animate-fade-in"
-            style="width: 400px; padding: 2.5rem; text-align: center;">
-            <div class="login-header" style="margin-bottom: 2rem;">
-                <h1 class="brand" id="login-store-name" style="font-size: 2rem;">DIYEN'S</h1>
-
-                <p id="login-title" class="text-muted">Accès Sécurisé</p>
-            </div>
-            <form id="login-form">
-                <div class="input-group">
-                    <label id="label-password" for="password" style="display: block; margin-bottom: 1rem;">Code
-                        d'Accès</label>
-                    <input type="password" id="password" required autocomplete="current-password" placeholder="••••"
-                        style="font-size: 2.5rem; text-align: center; letter-spacing: 0.8rem; padding: 1rem; border-radius: 12px; border: 2px solid var(--border); width: 100%;">
+    <div id="login-screen" class="screen" style="display: none;">
+        <div class="login-wrapper">
+            <div class="login-container animate-fade-in">
+                <div class="login-card-header">
+                    <div class="login-brand-icon">
+                        <img src="../assets/icon.ico" alt="Logo" class="brand-logo-img">
+                    </div>
+                    <div class="login-brand-info">
+                        <h1 class="login-store-title" id="login-store-name">StoreManager</h1>
+                        <p class="login-store-subtitle" id="login-title">Accès Sécurisé</p>
+                    </div>
                 </div>
-                <button type="submit" id="btn-login" class="btn btn-primary w-full"
-                    style="padding: 1.25rem; font-size: 1.1rem; font-weight: 700; margin-top: 2.5rem; border-radius: 12px; letter-spacing: 1px;">DÉVERROUILLER</button>
-            </form>
-            <div id="login-error" class="error-msg" style="display: none; margin-top: 1rem;"></div>
-            <div style="margin-top: 1.5rem;">
-                <a href="#" onclick="showRecoveryModal(event)" class="text-muted" style="font-size: 0.85rem; text-decoration: underline;">Code oublié ? Récupération</a>
+
+                <p class="login-instruction-text">Connectez-vous à votre espace de gestion de boutique</p>
+
+                <form id="login-form">
+                    <div class="login-input-group">
+                        <label class="login-input-label" for="password">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                            <span>Code d'accès</span>
+                        </label>
+                        <div class="password-input-wrapper">
+                            <input type="password" id="password" required autocomplete="current-password" placeholder="••••" class="login-password-field">
+                            <button type="button" class="btn-toggle-eye" onclick="togglePasswordVisibility()" title="Afficher/Masquer le code">
+                                <svg id="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-login" class="btn-login-action">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        <span>Déverrouiller</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 2px;">
+                            <path d="M5 12h14"></path>
+                            <path d="m12 5 7 7-7 7"></path>
+                        </svg>
+                    </button>
+                </form>
+
+                <div id="login-error" class="error-msg" style="display: none; text-align: center; margin-top: 10px;"></div>
+
+                <div class="login-recovery-wrap">
+                    <span class="recovery-text">Code oublié ?</span>
+                    <a href="#" onclick="showRecoveryModal(event)" class="recovery-link">Récupération</a>
+                </div>
+
+                <!-- Contact Support Box -->
+                <div class="login-support-box">
+                    <div class="support-box-header">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0066d6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                        </svg>
+                        <span class="support-title">Contact support</span>
+                    </div>
+                    <p class="support-subtitle">Besoin d'aide ? Notre équipe est à votre écoute.</p>
+
+                    <div class="support-contacts-list">
+                        <!-- Orange Phone -->
+                        <div class="support-phone-item">
+                            <div class="support-brand-badge badge-orange">orange</div>
+                            <div class="support-phone-text">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                                </svg>
+                                <span>+237 655 520 270</span>
+                            </div>
+                            <button type="button" class="support-copy-btn" onclick="copySupportText('+237655520270')" title="Copier le numéro">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- MTN Phone -->
+                        <div class="support-phone-item">
+                            <div class="support-brand-badge badge-mtn">MTN</div>
+                            <div class="support-phone-text">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                                </svg>
+                                <span>+237 650 566 676</span>
+                            </div>
+                            <button type="button" class="support-copy-btn" onclick="copySupportText('+237650566676')" title="Copier le numéro">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Social Icons -->
+                <div class="login-social-footer">
+                    <div class="social-icons-row">
+                        <a href="https://wa.me/237655520270" target="_blank" class="social-btn social-whatsapp" title="WhatsApp">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm5.79 14.07c-.24.68-1.2 1.33-1.68 1.41-.45.08-1.02.11-3.29-.83-2.9-1.2-4.77-4.14-4.91-4.33-.14-.19-1.17-1.56-1.17-2.98 0-1.42.74-2.12 1.01-2.41.27-.29.59-.36.79-.36.2 0 .4 0 .57.01.19.01.44-.07.69.53.25.61.86 2.09.93 2.25.07.16.12.35.02.55-.1.2-.15.33-.3.51-.15.18-.31.4-.44.54-.15.15-.31.31-.13.62.18.31.8 1.31 1.71 2.12 1.17 1.04 2.15 1.36 2.46 1.51.31.15.49.13.67-.08.18-.21.78-.91.99-1.22.21-.31.42-.26.71-.15.29.11 1.83.86 2.14 1.02.31.16.52.24.6.37.07.13.07.76-.17 1.44z"></path>
+                            </svg>
+                        </a>
+                        <a href="https://www.facebook.com/profile.php?id=61589430943584" target="_blank" class="social-btn social-facebook" title="Facebook">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"></path>
+                            </svg>
+                        </a>
+                        <a href="mailto:storemanagersupport@gmail.com" class="social-btn social-mail" title="Email">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+                                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                            </svg>
+                        </a>
+                    </div>
+                    <span class="support-email-text">storemanagersupport@gmail.com</span>
+                </div>
             </div>
         </div>
     </div>
-
 
     <!-- Main App Shell -->
     <div id="app-shell" class="screen" style="display: none;">
         <aside class="sidebar">
             <div class="sidebar-header">
-                <h2 class="brand" id="sidebar-store-name">DIYEN'S</h2>
-
+                <div class="brand-logo-wrap">
+                    <div class="brand-icon">
+                        <img src="../assets/icon.ico" alt="Logo" class="brand-logo-img">
+                    </div>
+                    <div class="brand-text">
+                        <h2 class="brand-title" id="sidebar-store-name">StoreManager</h2>
+                        <span class="brand-subtitle">Gestion de votre commerce</span>
+                    </div>
+                </div>
             </div>
             <nav class="sidebar-nav">
-                <a href="#" class="nav-item active" data-view="sales">
-                    <span class="icon"></span>
-                    <span id="nav-sales">Ventes</span>
+                <a href="#" class="nav-item" data-view="sales">
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                        </svg>
+                    </span>
+                    <span id="nav-sales">Tableau de bord</span>
                 </a>
-                <a href="#" class="nav-item" data-view="inventory">
-                    <span class="icon"></span>
+                <a href="#" class="nav-item active" data-view="inventory">
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m7.5 4.27 9 5.15"></path>
+                            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                            <path d="m3.3 7 8.7 5 8.7-5"></path>
+                            <path d="M12 22V12"></path>
+                        </svg>
+                    </span>
                     <span id="nav-inventory">Inventaire</span>
                 </a>
                 <a href="#" class="nav-item" data-view="suppliers">
-                    <span class="icon"></span>
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path>
+                            <path d="M15 18H9"></path>
+                            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14v10Z"></path>
+                            <circle cx="17" cy="18" r="2"></circle>
+                            <circle cx="7" cy="18" r="2"></circle>
+                        </svg>
+                    </span>
                     <span id="nav-suppliers">Fournisseurs</span>
                 </a>
                 <a href="#" class="nav-item" data-view="reports">
-
-                    <span class="icon"></span>
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
+                            <path d="M3 6h18"></path>
+                            <path d="M16 10a4 4 0 0 1-8 0"></path>
+                        </svg>
+                    </span>
                     <span id="nav-reports">Rapports</span>
                 </a>
                 <a href="#" class="nav-item" data-view="analytics">
-
-                    <span class="icon"></span>
-                    <span id="nav-analytics">Analytiques</span>
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                        </svg>
+                    </span>
+                    <span id="nav-analytics">Analyses</span>
                 </a>
                 <a href="#" class="nav-item" data-view="expenses">
-                    <span class="icon"></span>
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="20" height="14" x="2" y="5" rx="2"></rect>
+                            <line x1="2" x2="22" y1="10" y2="10"></line>
+                        </svg>
+                    </span>
                     <span id="nav-expenses">Dépenses</span>
                 </a>
                 <a href="#" class="nav-item" data-view="settings">
-
-                    <span class="icon"></span>
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </span>
                     <span id="nav-settings">Paramètres</span>
                 </a>
             </nav>
             <div class="sidebar-footer">
-                <button id="btn-logout" class="btn btn-ghost" style="color: blue; opacity: 0.7;">
+                <a href="#" class="nav-item sidebar-footer-item" onclick="alert('Documentation & Assistance StoreManager.'); return false;">
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </span>
+                    <span>Aide</span>
+                </a>
+                <button id="btn-logout" class="nav-item sidebar-footer-item btn-logout-action">
+                    <span class="nav-icon">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                    </span>
                     <span id="nav-logout">Déconnexion</span>
                 </button>
             </div>
@@ -129,29 +295,44 @@
 
         <main class="content-area">
             <header class="content-header">
-                <h1 id="view-title">Dashboard</h1>
+                <div class="header-search-wrap">
+                    <svg class="header-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="global-search-input" placeholder="Rechercher un produit, une catégorie, un code..." class="header-search-input" onkeyup="if(event.key==='Enter') handleGlobalSearch(this.value)">
+                </div>
+
                 <div class="header-actions">
                     <div class="notification-wrapper" style="position: relative;">
-                        <button id="btn-notifications" class="btn-icon notif-btn">
-                            🔔 <span id="notif-badge" class="badge-count" style="display: none;">0</span>
+                        <button id="btn-notifications" class="btn-icon notif-btn" title="Notifications">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                            </svg>
+                            <span id="notif-badge" class="badge-count" style="display: none;">0</span>
                         </button>
-                        <div id="notif-dropdown" class="card shadow-lg animate-fade-in"
+                        <div id="notif-dropdown" class="card shadow-lg animate-fade-in notif-dropdown-box"
                             style="display: none; position: absolute; top: 50px; right: 0; width: 320px; z-index: 1000; max-height: 400px; overflow-y: auto; padding: 0;">
-                            <div
-                                style="padding: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card);">
+                            <div style="padding: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card);">
                                 <h3 style="margin: 0; font-size: 1rem;">Notifications</h3>
-                                <button onclick="clearNotifications()" class="btn-ghost"
-                                    style="font-size: 0.8rem; padding: 4px 8px;">Effacer tout</button>
+                                <button onclick="clearNotifications()" class="btn-ghost" style="font-size: 0.8rem; padding: 4px 8px; border-radius: 6px;">Effacer tout</button>
                             </div>
                             <div id="notif-list" style="padding: 0.5rem;">
-                                <!-- Alerts go here -->
                                 <p class="text-muted text-center py-4">Aucune alerte</p>
                             </div>
                         </div>
                     </div>
-                    <div id="user-badge" class="user-badge">
-                        <span id="current-username">Admin</span>
-                        <span id="current-role" class="badge">Master</span>
+
+                    <div id="user-profile-badge" class="user-profile-widget">
+                        <div class="user-avatar" id="current-user-avatar">AD</div>
+                        <div class="user-info">
+                            <span class="user-name" id="current-username">Admin</span>
+                            <span class="user-role-label" id="current-role">Administrateur</span>
+                        </div>
+                        <svg class="user-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
                     </div>
                 </div>
             </header>
@@ -182,6 +363,7 @@
     <script src="vendor/jspdf.umd.min.js"></script>
     <script src="vendor/jspdf.plugin.autotable.js"></script>
     <script src="vendor/chart.umd.min.js"></script>
+    <script src="vendor/jsbarcode.all.min.js"></script>
     <script defer src="renderer.js"></script>
 </body>
 
